@@ -1,5 +1,9 @@
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './style.css'
+import './city.css'
+import { startSweep } from './sweep.js'
+import { nightShift } from './night.js'
+import { cameras } from './cameras.js'
 import {
   createElement,
   Map as MapIcon,
@@ -43,7 +47,12 @@ import {
   SquareTerminal,
   Scan,
   Layers,
+  Radar,
   CircleUserRound,
+  Building2,
+  ChevronLeft,
+  Video,
+  Clapperboard,
 } from 'lucide'
 import { linkFor, readLink } from './links.js'
 import QRCode from 'qrcode'
@@ -76,11 +85,7 @@ const pad = (n) => String(Math.floor(n)).padStart(2, '0')
 const time = (m, short = false) =>
   `${Math.floor(m / 60) % 12 || 12}:${pad(m % 60)}${short ? '' : Math.floor(m / 60) % 24 < 12 ? ' AM' : ' PM'}`
 const esc = (s) =>
-  String(s)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
+  String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
 const defaultCase = { type: 'delay', station: '24TH', delay: 12, transfer: 1, cut: 20, seed: 42 }
 const cases = {
@@ -132,6 +137,396 @@ const pl = () =>
   playing
     ? iconBtn('pause', Pause, 'Pause playback', 'transport')
     : iconBtn('play', Play, 'Play simulation', 'transport')
+
+let sweep = null,
+  resumeScan = false
+let person = null,
+  selectedStop = null,
+  closureExperiment = false,
+  autoView = true,
+  seePeople = true,
+  freeCam = false
+let showTime = 0,
+  chapter = -1,
+  lastStats = -1,
+  shotElapsed = 0
+const exploring = () => page === 'city' || page === 'shift'
+const canAnimate = !matchMedia('(prefers-reduced-motion: reduce)').matches
+function stopSweep() {
+  if (!sweep) return
+  sweep.end()
+  sweep = null
+  playing = resumeScan
+  map.reset()
+  page = 'map'
+}
+function stressTest() {
+  stopSweep()
+  endCity()
+  resumeScan = playing
+  playing = false
+  page = 'scan'
+  masthead()
+  cityHud()
+  $('app').classList.add('sweeping')
+  sweep = startSweep({
+    network,
+    map,
+    $,
+    btn,
+    iconBtn,
+    svg,
+    put,
+    nice,
+    esc,
+    stop,
+    transfer: scenario.transfer,
+  })
+}
+function inspectClosure(id) {
+  if (!sweep?.has(id)) return
+  configure({ type: 'closure', station: id, transfer: scenario.transfer })
+  stage = 1
+  phase = 'after'
+  minute = 1027
+  speed = 90
+  refresh()
+}
+function cityView(initial = false, cam = 0) {
+  stopSweep()
+  person = selectedStop = null
+  closureExperiment = false
+  page = 'city'
+  freeCam = false
+  autoView = canAnimate
+  if (initial || minute > 1470 || delay()) minute = 1027
+  speed = 90
+  playing = canAnimate
+  map.showCity(cam, initial)
+  shotElapsed = 0
+  refresh()
+}
+function endCity() {
+  stopSweep()
+  if (!exploring()) return
+  if (compact) action('clean')
+  map.zone()
+  selectedStop = person = null
+  page = 'map'
+  if (delay()) {
+    speed = 30
+    minute = 1512
+  } else speed = 600
+}
+function shiftStart(slow = false) {
+  if (compact) action('clean')
+  stopSweep()
+  person = selectedStop = null
+  closureExperiment = false
+  scenario = slow ? { ...defaultCase, delay: 14, transfer: 2 } : { ...defaultCase }
+  run()
+  chapters = nightShift(plan, evidence, time)
+  seePeople = true
+  map.showPeople(true)
+  page = 'shift'
+  stage = 0
+  phase = 'before'
+  showTime = 0
+  chapter = -1
+  playing = true
+  speed = 60
+  map.showCity(0)
+  map.drift(false)
+  refresh()
+  shiftTick(0)
+}
+function changeCam(index, instant = false) {
+  person = selectedStop = null
+  closureExperiment = false
+  freeCam = false
+  shotElapsed = 0
+  const i = (index + cameras.length) % cameras.length
+  map.showCity(i, instant)
+  map.drift(autoView && canAnimate)
+  cameraBar()
+  cityPanel()
+}
+function cameraBar() {
+  const n = map.currentCamera()
+  put(
+    'mode',
+    `<div class="cameraBar">
+   ${iconBtn('prevCam', ChevronLeft, 'Previous camera')}
+   ${btn('cameras', svg(Video, 15) + `<span>${freeCam ? 'Free camera' : cameras[n].name}</span>` + svg(ChevronDown, 14), 'shot')}
+   ${iconBtn('nextCam', ChevronRight, 'Next camera')}
+   ${btn('autoCam', svg(Orbit, 16) + 'Tour', autoView ? 'activeTour' : '', 'Toggle camera tour', `aria-pressed="${autoView}"`)}
+   </div>`,
+  )
+}
+function cityPanel() {
+  const pa = person
+  const id = selectedStop
+  const panel = pa || id
+  $('app').classList.toggle('tracking', !!pa)
+  $('dock').classList.toggle('details', !!panel)
+  if (!panel) {
+    put(
+      'dock',
+      `<div class="entrypoint">
+      ${btn('shift', `<span class="nightIcon">${svg(Play, 18)}</span><span>Run the night shift<em>Last train rescue · 42 sec</em></span>${svg(ArrowRight, 19)}`, 'night')}
+      <div class="labActions">${btn('choose', svg(Settings2, 15) + 'Disrupt service', 'exploreBtn')}${btn('stress', svg(Radar, 15) + 'Stress test', 'exploreBtn', 'Test all 50 station closures')}</div>
+    </div>`,
+    )
+    return
+  }
+  const title = pa ? esc(pa.name) : esc(stop(id))
+  const legs = pa?.[phase]
+  const through = closureExperiment && pa
+  const incident = through
+    ? `<div class="personal">
+    <div class="eyebrow">${esc(stop(scenario.station))} closed · Day total</div>
+    ${comparison()}
+    <div class="switch">${btn('disrupted', 'Without shuttles', isAfter() ? '' : 'selected')}${btn('detour', 'With shuttles', isAfter() ? 'selected' : '')}</div>
+    </div>`
+    : ''
+  const option = through
+    ? isAfter()
+      ? primary('Inspect dispatch plan', 'map')
+      : primary('Reroute with shuttles', 'detour', Route)
+    : primary('Close origin station', 'disrupt', Ban)
+  const info = pa
+    ? `<p>${esc(stop(pa.from))} → ${esc(stop(pa.to))}</p>
+   ${incident}<div id="riderMoment"></div><div class="metroItin">
+    ${legs.map((l) => row(l.mode === 'bus' ? BusFront : TrainFront, esc(stop(l.from)) + ' → ' + esc(stop(l.to)), time(l.depart) + ' – ' + time(l.arrive) + ' · ' + esc(l.tripId))).join('')}
+    </div>
+`
+    : `<div id="stationMoment"></div>`
+  put(
+    'dock',
+    `<div class="panel"><div class="panelBody">
+    <div class="bar"><div class="eyebrow">${pa ? 'Tracking a rider' : 'Station activity'}</div>${iconBtn('unpick', X, 'Return to city')}</div>
+    <div class="pickedHead"><h2>${title}</h2>${pa && (!through || isAfter()) ? btn('personalPass', svg(QrCode, 15) + 'Rider pass', 'tinyPass', 'Open rider pass') : ''}</div>${info}</div>
+    <div class="foot">${pa ? option : primary('Simulate closure', 'station-closure-' + id, Ban)}
+    ${id ? btn('station-elevator-' + id, svg(Accessibility, 15) + 'Simulate elevator outage', 'textButton') : ''}</div></div>`,
+  )
+  lastStats = -1
+  cityStats(performance.now())
+}
+function cityStats(t) {
+  if (t - lastStats < 175 && lastStats !== -1) return
+  lastStats = t
+  const stats = map.crowdStats()
+  if (stats && $('activeNow')) {
+    $('strandedKey').hidden = !stats.stranded
+    $('currentLabel').textContent = stats.stranded ? 'active riders' : 'riders in motion'
+    $('strandedNow').textContent = nice(stats.stranded)
+    for (const [k, id] of Object.entries({
+      active: 'activeNow',
+      riding: 'onboard',
+      waiting: 'platform',
+      walking: 'street',
+    })) {
+      if ($(id) && Number.isFinite(stats[k])) $(id).textContent = nice(stats[k])
+    }
+  }
+  if (person && $('riderMoment')) {
+    const legs = person[phase]
+    const leg = legs.find((l) => l.depart <= minute && l.arrive > minute)
+    const message = leg
+      ? `On ${leg.line === 'shuttle' ? 'a shuttle' : leg.mode + ' ' + leg.tripId} · ${Math.ceil(leg.arrive - minute)} min to ${stop(leg.to)}`
+      : minute < person.ready
+        ? 'Walking to the station'
+        : !person[phase + 'Served']
+          ? 'No complete route'
+          : minute >= legs.at(-1)?.arrive
+            ? 'Arrived at destination'
+            : 'Waiting for departure'
+    $('riderMoment').classList.toggle('noRoute', !person[phase + 'Served'])
+    $('riderMoment').textContent = message
+  }
+  if (selectedStop && $('stationMoment')) {
+    const stats = map.stationStats(selectedStop, minute)
+    if (!stats) return
+    put(
+      'stationMoment',
+      `<div class="comparison"><div>Waiting now<strong>${nice(stats.waiting)}</strong></div><div>Board in 10 min<strong>${nice(stats.boarding)}</strong></div></div>
+     <div class="eyebrow load">Upcoming departures</div>
+     ${stats.departures.map((l) => row(l.mode === 'bus' ? BusFront : TrainFront, esc(stop(l.to)), time(l.time) + ' · ' + nice(l.count) + ' board here')).join('') || '<p>No more departures today</p>'}`,
+    )
+  }
+}
+function cityHud() {
+  $('impact').setAttribute('aria-live', page === 'city' ? 'off' : 'polite')
+  $('app').classList.toggle('urban', exploring())
+  $('app').classList.remove('tracking')
+  $('app').classList.toggle('story', page === 'shift')
+  $('dock').classList.remove('details', 'log')
+  if (!exploring()) return
+  put(
+    'impact',
+    `<div class="eyebrow city">${svg(MapPin, 14)} San Francisco Bay Area</div>
+    <h1><span id="activeNow">—</span> <em id="currentLabel">riders in motion</em></h1>
+    <div class="crowdKey">
+      <span><i></i><b id="onboard">—</b> On board</span><span><i></i><b id="street">—</b> Walking</span><span><i></i><b id="platform">—</b> Waiting</span><span id="strandedKey" hidden><i></i><b id="strandedNow">—</b> Stranded</span>
+    </div>
+    <div class="cityCaption">66,137 simulated journeys · 50 stations</div>
+    ${btn('pick', svg(CircleUserRound, 15) + 'Follow a rider' + svg(ChevronRight, 14), 'follow pickPerson')}`,
+  )
+  put(
+    'mapTools',
+    `<div class="group">${iconBtn('plus', Plus, 'Zoom in')}${iconBtn('minus', Minus, 'Zoom out')}</div>
+  <div class="group">${iconBtn('home', Focus, 'Reset camera')}${iconBtn('fit', Globe, 'Show all 50 stations')}
+  ${iconBtn('people', Users, 'Toggle individual riders', seePeople ? 'activeTour' : '')}${iconBtn('clean', Scan, 'Toggle cinema view (C)')}</div>`,
+  )
+  put('dock', '')
+  put('mode', '')
+  if (page === 'city') {
+    cameraBar()
+    cityPanel()
+  }
+  lastStats = -1
+}
+function pickRider(r) {
+  if (page === 'shift') return
+  if (compact) action('clean')
+  if (!exploring()) {
+    page = 'city'
+    framing()
+    map.showCity(0, true)
+    refresh()
+  }
+  selectedStop = null
+  person = r
+  closureExperiment = scenario.type === 'closure' && scenario.station === r.from
+  autoView = false
+  freeCam = true
+  speed = 60
+  map.followPerson(r)
+  cameraBar()
+  timeline()
+  cityPanel()
+}
+function reroutePerson(repair) {
+  if (!person) return
+  const id = person.id
+  if (!closureExperiment) {
+    scenario = { ...defaultCase, transfer: scenario.transfer, type: 'closure', station: person.from }
+    run()
+    page = 'city'
+    closureExperiment = true
+  }
+  phase = repair ? 'after' : 'before'
+  stage = repair ? 1 : 0
+  map.setPlan(plan, scenario, phase)
+  person = map.getPerson(id)
+  playing = repair
+  minute = clamp(repair ? (person.after[0]?.depart ?? person.ready) - 0.5 : person.ready, 450, 1589.99)
+  speed = 90
+  refresh()
+  map.followPerson(person)
+}
+function choosePerson() {
+  const next = map.pickNearby()
+  if (!next) {
+    notify(
+      seePeople
+        ? 'No riders here right now. Try a different time or camera.'
+        : 'Turn on riders to follow a journey.',
+    )
+    return
+  }
+  pickRider(next)
+}
+function pickStation(id) {
+  if (page === 'scan') {
+    inspectClosure(id)
+    return
+  }
+  if (compact) action('clean')
+  if (page === 'shift') return
+  if (page !== 'city') {
+    showStation(id)
+    return
+  }
+  selectedStop = id
+  person = null
+  closureExperiment = false
+  autoView = false
+  freeCam = true
+  map.focusStation(id)
+  cameraBar()
+  cityPanel()
+}
+let chapters = []
+function shiftTick(ds) {
+  showTime = clamp(showTime + ds, 0, 42)
+  let i = chapters.findLastIndex((c) => c[0] <= showTime)
+  const [at, a, b, scene, tag, title, caption] = chapters[i]
+  const progress = (showTime - at) / ((chapters[i + 1]?.[0] || 43) - at)
+  const movement = i === 3 ? Math.min(1, progress * 1.7) : i === 6 ? Math.min(1, progress * 1.18) : progress
+  minute = a + (b - a) * movement
+  map.setTime(minute)
+  if (chapter !== i) {
+    const old = chapter
+    chapter = i
+    phase = scene >= 4 ? 'after' : 'before'
+    stage = scene >= 4 ? 1 : 0
+    map.setPlan(plan, scenario, phase)
+    map.drift(false)
+    if (i === 0) {
+      map.showCity(0, old === -1)
+      map.drift(true)
+    } else if (i === 1) {
+      map.fly({ x: 1.68, z: -3.99, angle: 2.2, pitch: 1.352, span: 2.84 }, 2.35)
+    } else if (i === 2) {
+      map.fly({ x: 0.08, z: -1.32, angle: 0.53, pitch: 1.25, span: 3.78 }, 2.25)
+    } else if (i === 3 || i === 4) {
+      map.fly(
+        { x: 0.19, z: 0.1, angle: i === 3 ? 0.2 : -0.56, pitch: 1.29, span: i === 3 ? 2.32 : 1.82 },
+        2.15,
+      )
+    } else if (i === 5) {
+      map.fly({ x: -1.7, z: 2.36, angle: 0.96, pitch: 1.02, span: 5.25 }, 2.8)
+    } else if (i === 6) {
+      map.fly({ x: -2.6, z: 9.7, angle: 1.91, pitch: 1.19, span: 8.64 }, 2.9)
+    } else if (i === 7) {
+      playing = false
+      map.showCity(1)
+      map.drift(false)
+    }
+    if (i > 0 && i < 7) map.storyActor(0, i !== 3)
+    put(
+      'impact',
+      `<div class="eyebrow city">${svg(Clapperboard, 14)} Night shift · ${esc(tag)}</div><h1>${title}</h1><p>${caption}</p>`,
+    )
+    put(
+      'mode',
+      i > 0 && i < 7
+        ? `<div class="connections">
+    ${plan.riders[0].after.map((leg, k) => `<div class="${k > 0 && (i === 2 || i === 3 || (k === 2 && i === 4)) ? 'blocked' : (i >= 4 && k === 1) || (i >= 5 && k === 2) ? 'held' : ''}">${svg(k === 1 ? BusFront : TrainFront, 16)}<span>${k === 0 ? 'Montgomery' : k === 1 ? '24th St' : 'Daly City'}<b>${time(k === 0 ? leg.depart : leg.depart - (i < k + 3 ? plan.holds[k - 1].minutes : 0), true)}${k > 0 && i >= k + 3 ? ' · +' + plan.holds[k - 1].minutes + 'm' : ''}</b></span></div>`).join('')}
+    </div>`
+        : '',
+    )
+    put(
+      'dock',
+      `<div class="shiftButtons">${i === 7 ? btn('pass', svg(QrCode, 16) + 'Maya’s rider pass', 'secondary') : ''}${btn('finish', i === 7 ? 'Review plan' : 'Skip to plan', 'secondary')}${iconBtn('city', X, 'Exit night shift')}</div>`,
+    )
+    put(
+      'time',
+      `<div id="transport">${pl()}</div><div class="clock"><strong id="clock"></strong><small>Pacific time</small></div>
+    <div class="storyLine">${chapters.map(([when], j) => btn('chapter-' + j, `<i></i>`, j === i ? 'now' : j < i ? 'past' : '', 'Scene ' + (j + 1) + ' · ' + chapters[j][5])).join('')}</div>
+    <span id="elapsed"></span>${iconBtn('replay', RotateCcw, 'Replay from start', 'rewind')}`,
+    )
+  }
+  $('clock').innerHTML = `${time(minute, true)}<em>${minute % 1440 < 720 ? 'AM' : 'PM'}</em>`
+  document.querySelectorAll('.connections>div').forEach((el, k) => {
+    const leg = plan.riders[0].after[k]
+    el.classList.toggle('active', minute >= leg.depart && minute < leg.arrive)
+  })
+  $('elapsed').textContent = '0:' + pad(showTime) + ' / 0:42'
+  $('time').style.setProperty('--done', 100 * progress + '%')
+}
+
 function notify(message) {
   $('notice').textContent = message
   $('notice').classList.add('show')
@@ -153,6 +548,7 @@ function run() {
   page = 'map'
 }
 function configure(patch = {}, reframe = true) {
+  endCity()
   scenario = { ...defaultCase, ...patch }
   run()
   map.focusRider(null)
@@ -166,7 +562,10 @@ function configure(patch = {}, reframe = true) {
 }
 function framing() {
   const r = rider()
-  if (page === 'riders' && r) {
+  if (exploring()) {
+    start = 450
+    end = 1590
+  } else if (page === 'riders' && r) {
     start = Math.min(r.ready, r.before[0]?.depart ?? r.ready, r.after[0]?.depart ?? r.ready) - 1
     end = Math.max(r.before.at(-1)?.arrive || 0, r.after.at(-1)?.arrive || 0, start + 12) + 3
   } else {
@@ -181,7 +580,8 @@ function masthead() {
   put(
     'nav',
     [
-      ['map', MapIcon, 'Network'],
+      ['city', Building2, 'City'],
+      ['map', MapIcon, 'Dispatch'],
       ['riders', Users, 'Riders'],
       ['log', ClipboardList, 'Dispatch log'],
     ]
@@ -189,7 +589,7 @@ function masthead() {
         btn(
           id,
           svg(icon) + `<span>${label}</span>`,
-          page === id ? 'selected' : '',
+          page === id || (page === 'shift' && id === 'city') ? 'selected' : '',
           label,
           `aria-pressed="${page === id}"`,
         ),
@@ -364,7 +764,7 @@ function timeline() {
   const events =
     page === 'riders' && rider()
       ? rider()[phase].flatMap((l) => [l.depart, l.arrive])
-      : delay()
+      : delay() && !exploring()
         ? [
             1519 + scenario.delay,
             1526 + (isAfter() ? plan.holds[0].minutes : 0),
@@ -374,11 +774,11 @@ function timeline() {
   const ticks = Array.from(
     { length: 7 },
     (_, i) =>
-      `<span>${time(Math.round(start + ((end - start) * i) / 6), delay() || page === 'riders')}</span>`,
+      `<span>${time(Math.round(start + ((end - start) * i) / 6), !exploring() && (delay() || page === 'riders'))}</span>`,
   ).join('')
   put(
     'time',
-    `<div id="transport">${pl()}</div><div class="clock"><strong id="clock"></strong><small>${delay() ? 'Nov 16' : 'Nov 15–16'} · PT</small></div>
+    `<div id="transport">${pl()}</div><div class="clock"><strong id="clock"></strong><small>${delay() && !exploring() ? 'Nov 16' : 'Nov 15–16'} · PT</small></div>
     <div class="scrub">
     <div class="ticks">${ticks}</div>
     <div class="rail">${Array.from(new Set(events))
@@ -403,9 +803,7 @@ function updateTime() {
         leg = list[i]
       l.classList.toggle(
         'current',
-        leg
-          ? minute >= leg.depart && minute < leg.arrive
-          : minute >= (list.at(-1)?.arrive ?? rider().ready),
+        leg ? minute >= leg.depart && minute < leg.arrive : minute >= (list.at(-1)?.arrive ?? rider().ready),
       )
     })
 }
@@ -415,10 +813,30 @@ function play(active) {
   put('transport', pl())
 }
 function tick(t) {
+  const dt = clamp(t - last, 0, 250) / 1000
+  map.pauseCamera(!playing || $('dialog').open)
+  if (page === 'scan') {
+    last = t
+    requestAnimationFrame(tick)
+    return
+  }
+  if (page === 'city') {
+    cityStats(t)
+    if (autoView && playing && canAnimate && !$('dialog').open && !document.hidden) {
+      shotElapsed += dt
+      if (shotElapsed >= 18) changeCam((map.currentCamera() + 1) % cameras.length)
+    }
+  }
+  if (page === 'shift') {
+    if (playing && !document.hidden && !$('dialog').open) shiftTick(dt)
+    last = t
+    requestAnimationFrame(tick)
+    return
+  }
   if (playing && !document.hidden && !$('dialog').open) {
-    minute += (clamp(t - last, 0, 100) * speed) / 60000
+    minute += (dt * speed) / 60
     if (minute >= end) {
-      if (page === 'riders') {
+      if (page === 'riders' || person) {
         minute = end
         play(false)
       } else minute = start
@@ -432,12 +850,18 @@ function refresh() {
   framing()
   map.setPlan(plan, scenario, phase)
   masthead()
+  cityHud()
+  if (exploring()) {
+    timeline()
+    return
+  }
   impact()
   panel()
   tools()
   timeline()
 }
 function follow(index = riderIndex) {
+  endCity()
   page = 'riders'
   riderIndex = index
   if (!rider()) {
@@ -452,6 +876,7 @@ function follow(index = riderIndex) {
   map.focusRider(rider().id)
 }
 function view(p) {
+  endCity()
   if (page === 'riders' && p !== 'riders') {
     map.reset()
     speed = delay() ? 30 : 600
@@ -492,9 +917,7 @@ function showStation(id) {
 }
 function checks(list) {
   return list
-    .map((c) =>
-      row(c.ok ? CircleCheck : TriangleAlert, esc(c.label), esc(c.detail), c.ok ? 'pass' : 'human'),
-    )
+    .map((c) => row(c.ok ? CircleCheck : TriangleAlert, esc(c.label), esc(c.detail), c.ok ? 'pass' : 'human'))
     .join('')
 }
 function showChecks() {
@@ -575,16 +998,17 @@ function help() {
   dialog(
     'About Metropolis',
     `<p>What if a dispatcher could test a service disruption against every affected journey, then hand a checked timetable to the next shift?</p>
-  <h3>Try the last train</h3><p>Change the delay, find a recovery plan, then follow Maya. Compare both timetables, inspect the dispatch log and export a simulation package. Select a station to test its closure. Drag to pan, scroll to zoom, shift-drag to rotate. Space pauses playback.</p>
+  <h3>Explore the city</h3><p>Each small moving point on the network represents one simulated passenger. Walks to and from stations use illustrative street grids. Passenger locations on a vehicle are spread out for visibility. Tap a person or choose Follow a rider. Close their origin station to compare their route with and without shuttles. Each person has their own QR itinerary. Tap a station for its next departures. Use the left and right arrows to switch cameras. Press C to hide or restore the city controls.</p><h3>Try the last train</h3><p>Change the delay, find a recovery plan, then follow Maya. Compare both timetables, inspect the dispatch log and export a simulation package. Select a station to test its closure. Drag to pan, scroll to zoom, shift-drag to rotate. Space pauses playback.</p>
+  <h3>Stress test</h3><p>We run 50 independent full-day closures. The planner reroutes every affected journey, adds curb shuttles and checks the result. Compare the rankings before and after, open any plan, or export the CSV. Each station is a separate experiment.</p>
   <h3>What counts as stranded?</h3><p>A modeled rider has no complete route left that day. Counts reflect affected journeys only. We combine <a href="https://www.bart.gov/news/articles/2026/news20261015" target="_blank" rel="noopener">BART’s November 15, 2026 track work</a> and <a href="https://www.bart.gov/schedules/developers/gtfs" target="_blank" rel="noopener">published schedule</a> with <a href="https://www.bart.gov/about/reports/ridership" target="_blank" rel="noopener">November 16, 2025 exit counts</a>.</p>
   <p>We assign 29 late-night journeys to the last train as a stress test. The other scenarios use 66,137 modeled exits. Names, delays, vehicle positions and street shuttles are simulated. Capacity, crew limits and curb accessibility need independent review.</p>
   <h3>What runs here?</h3><p>Two saved Factory Droid proposals went through Vercel Board and Vercel Sandbox. The browser checks their fingerprints and reroutes locally for every edit. Map lights are illustrative. <a href="/maps/credits.html" target="_blank" rel="noopener">Map credits ↗</a></p>
   <h3>Project contributors</h3><p>Kian Kyars and Ivar Åkerholm · <a href="https://github.com/kiankyars/metropolis" target="_blank" rel="noopener">GitHub ↗</a></p>`,
   )
 }
-async function showPass() {
-  if (!rider()) return
-  const url = linkFor(location.origin, scenario, riderIndex)
+async function showPass(passenger = rider(), passId = riderIndex) {
+  if (!passenger) return
+  const url = linkFor(location.origin, scenario, passId)
   const qr = await QRCode.toDataURL(url, {
     width: 520,
     margin: 3,
@@ -592,10 +1016,10 @@ async function showPass() {
     errorCorrectionLevel: 'M',
   })
   dialog(
-    rider().name + '’s rider pass',
+    passenger.name + '’s rider pass',
     `<p>Scan to open the revised itinerary on a phone. This link recreates the simulation without a login.</p>
     <a class="codeBox" href="${esc(url)}" target="_blank" rel="noopener"><img alt="Scan to open this rider pass" width="232" height="232" src="${qr}"></a>
-    <div class="ticketRoute">${esc(stop(rider().from))} → ${esc(stop(rider().to))}</div>
+    <div class="ticketRoute">${esc(stop(passenger.from))} → ${esc(stop(passenger.to))}</div>
     <a id="passLink" class="primary openPass" href="${esc(url)}" target="_blank" rel="noopener">Open rider pass ${svg(ArrowRight, 17)}</a>
     ${btn('copy', svg(Copy, 16) + 'Copy pass link', 'textButton')}`,
   )
@@ -637,21 +1061,92 @@ function action(key) {
   if (!key) return
   const [command, param, id] = key.split('-')
   if (
-    ![
-      'close',
-      'proof',
-      'help',
-      'export',
-      'choose',
-      'checks',
-      'copy',
-      'express',
-      'local',
-      'optimum',
-    ].includes(command)
+    !['close', 'proof', 'help', 'export', 'choose', 'checks', 'copy', 'express', 'local', 'optimum'].includes(
+      command,
+    )
   )
     $('dialog').close()
   switch (command) {
+    case 'stress':
+      stressTest()
+      break
+    case 'rank':
+      sweep?.rank(param)
+      break
+    case 'inspect':
+      inspectClosure(param)
+      break
+    case 'stressCsv':
+      sweep?.csv()
+      break
+    case 'pick':
+      choosePerson()
+      break
+    case 'disrupt':
+    case 'disrupted':
+    case 'detour':
+      reroutePerson(command === 'detour')
+      break
+    case 'personalPass':
+      if (person) showPass(person, person.id)
+      break
+    case 'city':
+      cityView()
+      break
+    case 'shift':
+      shiftStart(delay() && scenario.delay === 14 && scenario.transfer === 2)
+      break
+    case 'chapter':
+      showTime = chapters[+param][0]
+      playing = true
+      chapter = -1
+      shiftTick(0)
+      break
+    case 'finish':
+      endCity()
+      stage = 1
+      phase = 'after'
+      minute = plan.riders[0].before[0].arrive
+      playing = true
+      refresh()
+      break
+    case 'cameras':
+      dialog(
+        'Jump to a camera',
+        cameras
+          .map((c, i) => btn('cam-' + i, svg(Video, 17) + c.name + svg(ChevronRight, 16), 'listLink'))
+          .join(''),
+      )
+      break
+    case 'cam':
+      changeCam(+param)
+      break
+    case 'prevCam':
+      changeCam(map.currentCamera() - 1)
+      break
+    case 'nextCam':
+      changeCam(map.currentCamera() + 1)
+      break
+    case 'autoCam':
+      autoView = !autoView
+      shotElapsed = 0
+      if (autoView) {
+        playing = true
+        changeCam(map.currentCamera())
+        timeline()
+      } else {
+        map.drift(false)
+        cameraBar()
+      }
+      break
+    case 'people':
+      seePeople = !seePeople
+      map.showPeople(seePeople)
+      document.querySelector('[data-do="people"]').classList.toggle('activeTour', seePeople)
+      break
+    case 'unpick':
+      changeCam(map.currentCamera())
+      break
     case 'type':
       configure({ type: param })
       break
@@ -757,13 +1252,17 @@ function action(key) {
       map.zoom(1 / 1.4)
       break
     case 'home':
-      map.reset()
+      if (page === 'city') changeCam(0)
+      else map.reset()
       break
     case 'rotate':
       map.orbit(0.52)
       break
     case 'fit':
-      map.fit()
+      if (page === 'city') {
+        autoView = false
+        changeCam(6)
+      } else map.fit()
       break
     case 'clean':
       compact = !compact
@@ -771,15 +1270,23 @@ function action(key) {
       break
     case 'play':
     case 'pause':
+      if (page === 'shift' && chapter === 7) {
+        shiftStart(scenario.delay === 14)
+        break
+      }
       play(!playing)
       break
     case 'replay':
+      if (page === 'shift') {
+        shiftStart(scenario.delay === 14)
+        break
+      }
       minute = start
       play(true)
       updateTime()
       break
     case 'speed': {
-      const rates = [1, 30, 90, 180, 600, 1800]
+      const rates = [1, 30, 60, 90, 180, 600, 1800]
       speed = rates[(rates.indexOf(speed) + 1) % rates.length]
       timeline()
       break
@@ -798,10 +1305,37 @@ function events() {
   })
   document.addEventListener('keydown', (e) => {
     if ($('dialog').open) return
-    if (e.key === 'Escape' && compact) action('clean')
+    if (page === 'scan') {
+      if (e.key === 'Escape') cityView()
+      return
+    }
+    if (
+      page === 'city' &&
+      !e.repeat &&
+      e.key.toLowerCase() === 'c' &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.target.closest('input,select')
+    ) {
+      action('clean')
+      return
+    }
+    if (e.key === 'Escape' && compact) {
+      action('clean')
+      return
+    }
+    if (e.key === 'Escape' && page === 'shift') cityView()
+    if (page === 'city' && !e.target.closest('input,select')) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        action(e.key === 'ArrowLeft' ? 'prevCam' : 'nextCam')
+        e.preventDefault()
+      }
+      if (e.key === 'Escape' && (person || selectedStop)) action('unpick')
+    }
     if (e.code === 'Space' && !e.target.closest('button,select,input,a')) {
       e.preventDefault()
-      play(!playing)
+      action(playing ? 'pause' : 'play')
     }
   })
   document.addEventListener('input', ({ target: t }) => {
@@ -852,7 +1386,10 @@ async function init() {
     const { renderPass } = await import('./pass.js')
     scenario = { ...defaultCase, ...params.scenario }
     run()
-    const r = plan.riders[params.pass]
+    const r =
+      typeof params.pass === 'string'
+        ? (await import('./crowd-pass.js')).personForPass(network, plan, params.pass)
+        : plan.riders[params.pass]
     const url = linkFor(location.origin, scenario)
     document.title = 'Metropolis · ' + (r ? r.name + '’s itinerary' : 'Rider pass')
     document.body.classList.add('ticketPage')
@@ -866,7 +1403,15 @@ async function init() {
   const [scene, proofs] = await Promise.all([
     import('./map.js').then(({ createMap }) =>
       createMap($('map'), network, {
-        onStation: showStation,
+        onStation: pickStation,
+        onPick: pickRider,
+        onCamera: () => {
+          if (page === 'city' && !freeCam) {
+            freeCam = true
+            autoView = false
+            cameraBar()
+          }
+        },
         onRider: (id) =>
           follow(
             Math.max(
@@ -881,7 +1426,16 @@ async function init() {
   map = scene
   receipts = proofs
   loadTraces(receipts).then((r) => (traces = r))
-  configure(params.scenario)
+  const query = new URLSearchParams(location.search)
+  if (query.has('case')) configure(params.scenario)
+  else {
+    run()
+    const n = Number(query.get('camera'))
+    cityView(true, Number.isInteger(n) && cameras[n] ? n : 0)
+    if (query.has('night')) shiftStart(query.get('night') === 'slow')
+    else if (query.has('stress')) stressTest()
+    else if (query.get('cinema') === '1') action('clean')
+  }
   events()
   $('loading').remove()
   requestAnimationFrame(tick)

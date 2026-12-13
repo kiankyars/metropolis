@@ -40,7 +40,7 @@ export function renderPass(network, plan, rider) {
   const nextDay = m => Math.floor(m / 1440) > Math.floor(start / 1440) ? ' <sup>+1</sup>' : ''
   const crossDay = end != null && nextDay(end)
   const scenario = plan.scenario
-  const title = {
+  const title = rider.affected===false?'Scheduled trip':{
     delay: 'Last train delay',
     fleet: 'Bus shortage',
     closure: 'Station closure',

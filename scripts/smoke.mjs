@@ -7,7 +7,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { chromium } from 'playwright'
 import QRCode from 'qrcode'
 
-const base = new URL(process.env.BASE_URL || 'https://metropolis-bay.vercel.app')
+const base = new URL(process.env.BASE_URL || 'https://metropolis-night-shift.vercel.app')
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const errors = []
 const click = (page, area, action) => page.locator(`#${area} [data-do="${action}"]`).click()
@@ -25,7 +25,7 @@ async function run(mobile, test) {
   try {
     const context = await browser.newContext({
       viewport: mobile ? { width: 320, height: 700 } : { width: 1440, height: 900 },
-      isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', acceptDownloads: true
+      isMobile: mobile, hasTouch: mobile, reducedMotion: mobile ? 'reduce' : 'no-preference', acceptDownloads: true
     })
     context.setDefaultTimeout(15000)
     context.setDefaultNavigationTimeout(40000)
@@ -40,6 +40,143 @@ async function run(mobile, test) {
     await browser.close()
   }
 }
+
+async function checkCity(page, mobile) {
+  await text(page, '#impact h1', /riders in motion/)
+  await text(page, '.cityCaption', /66,137 simulated journeys · 50 stations/)
+  await text(page, '#dock [data-do="shift"]', /Run the night shift/)
+  await page.waitForFunction(() => document.querySelector('#activeNow')?.textContent.includes(','))
+  const [active, riding, walking, waiting] = await page.evaluate(() =>
+    ['activeNow', 'onboard', 'street', 'platform'].map(id => Number(document.getElementById(id).textContent.replaceAll(',', '')))
+  )
+  assert(active > 1000 && riding && walking && waiting, 'Missing rush-hour activity')
+  assert.equal(active, riding + walking + waiting)
+  const seek = page.locator('#seek')
+  const start = Number(await seek.inputValue())
+  assert(start >= 1027 && start < 1080, 'Expected the 5:07 PM rush-hour start')
+  if (mobile) {
+    assert.equal(start, 1027, 'Reduced motion should start paused')
+    await click(page, 'time', 'play')
+  }
+  const traffic = () => page.locator('.metro-motion').evaluate(canvas => {
+    const sample = document.createElement('canvas')
+    sample.width = 192
+    sample.height = 108
+    sample.getContext('2d').drawImage(canvas, 0, 0, 192, 108)
+    return sample.toDataURL()
+  })
+  const frame = await traffic()
+  await page.waitForFunction(t => Number(document.querySelector('#seek').value) > t + 0.5, start)
+  await click(page, 'time', 'pause')
+  const paused = await seek.inputValue()
+  assert.notEqual(await traffic(), frame, 'Traffic layer did not animate')
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(await seek.inputValue(), paused, 'Time advanced while paused')
+
+  const camera = /Market Street/
+  await text(page, '#mode .shot', camera)
+  await page.locator('.metro-stop[data-station="MONT"]').click()
+  await text(page, '#stationMoment', /Upcoming departures/)
+  await click(page, 'dock', 'unpick')
+  await click(page, 'mode', 'nextCam')
+  await text(page, '#mode .shot', /Bay Bridge/)
+  await click(page, 'mode', 'cameras')
+  assert.equal(await page.locator('#dialog [data-do^="cam-"]').count(), 7)
+  await click(page, 'dialog', 'cam-5')
+  await text(page, '#mode .shot', /Oakland/)
+  await click(page, 'mode', 'prevCam')
+  await text(page, '#mode .shot', /Transbay Tube/)
+  await click(page, 'mapTools', 'fit')
+  await text(page, '#mode .shot', /Bay Area/)
+  await click(page, 'mapTools', 'home')
+  await text(page, '#mode .shot', camera)
+  console.log(`${mobile ? 'Mobile' : 'Desktop'} · ${active} active riders · animation, pause, station and cameras`)
+}
+
+async function checkNightShift(page, slow = false) {
+  await click(page, 'dock', 'shift')
+  await text(page, '#impact h1', /A city in motion/)
+  assert.equal(await page.locator('.storyLine button').count(), 8)
+  await click(page, 'time', 'chapter-3')
+  await text(page, '#impact h1', /29 riders miss the bus/)
+  await click(page, 'time', 'chapter-5')
+  await text(page, '#impact h1', slow ? /Hold the train 5 more min/ : /Hold the train 1 more min/)
+  await click(page, 'time', 'chapter-7')
+  await text(page, '#impact h1', /29 → 0 stranded/)
+  await text(page, '#clock', slow ? /2:07\s*AM/ : /2:03\s*AM/)
+  await text(page, '#dock [data-do="finish"]', /Review plan/)
+  await click(page, 'dock', 'finish')
+  await text(page, '#dock h2', /Recovery plan/)
+  assert.deepEqual(await page.locator('.comparison strong').allTextContents(), ['29', '0'])
+  console.log('Night shift · chapter jumps, final arrival and dispatch review')
+}
+
+async function checkPersonalPass(page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(base.href)
+  await page.waitForFunction(() => document.querySelector('#activeNow')?.textContent.includes(','))
+  await click(page, 'impact', 'pick')
+  await text(page, '#dock h2', /^Rider \d+$/)
+  const name = await page.locator('#dock h2').textContent()
+  const route = await page.locator('#dock .panelBody > p').first().textContent()
+  const [origin] = route.split(' → ')
+  await click(page, 'dock', 'disrupt')
+  assert((await page.locator('#dock .personal .eyebrow').textContent()).startsWith(origin + ' closed'))
+  await text(page, '#dock .switch .selected', /Without shuttles/)
+  await text(page, '#dock', /No complete route/)
+  await page.locator('#dock .foot [data-do="detour"]').click()
+  await text(page, '#dock .switch .selected', /With shuttles/)
+  const repaired = await page.locator('#dock .metroItin').textContent()
+  const shuttle = repaired.match(/M-([A-Z0-9]+)-[A-Z0-9]+-\d+-\d+/)
+  assert(shuttle, 'Expected a proposed shuttle from the closed origin')
+  const [tripId, station] = shuttle
+  await click(page, 'dock', 'disrupted')
+  await text(page, '#dock', /No complete route/)
+  assert.equal(await page.locator('#dock [data-do="personalPass"]').count(), 0)
+  await page.locator('#dock .switch [data-do="detour"]').click()
+  assert.equal(await page.locator('#dock .metroItin').textContent(), repaired)
+  assert.equal(await page.locator('#dock h2').textContent(), name)
+  await click(page, 'dock', 'personalPass')
+  const url = new URL(await page.locator('#passLink').getAttribute('href'))
+  assert.equal(url.origin, base.origin)
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    case: 'closure', station, transfer: '1', pass: 'rider-' + name.split(' ')[1]
+  })
+  assert.equal(await page.locator('.ticketRoute').textContent(), route)
+  await checkQR(page, url.href)
+  const [pass] = await Promise.all([page.waitForEvent('popup'), page.locator('#passLink').click()])
+  await text(pass, '#pass .mp-result', /Reconnected/)
+  assert.equal(await pass.locator('.mp-name').textContent(), name + '’s journey Station closure')
+  assert.equal(await pass.locator('.mp-codes b').first().textContent(), station)
+  const stationName = await page.locator(`.metro-stop[data-station="${station}"]`).getAttribute('aria-label')
+  assert.equal(await pass.locator('.mp-names div').first().textContent(), stationName)
+  assert.equal(await pass.locator('.mp-ref').first().textContent(), 'Shuttle ' + tripId)
+  await pass.locator('.mp-previous summary').click()
+  await text(pass, '.mp-previous', /Stranded.*no complete route/s)
+  assert(await pass.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Rider pass overflows viewport')
+  await pass.close()
+  console.log(`${name} · ${station} closure, shuttle comparison and anonymous ticket match`)
+}
+
+async function checkSweep(page) {
+  await page.goto(base.href)
+  await click(page, 'dock', 'stress')
+  await page.waitForFunction(() => document.querySelector('#sweepTotal')?.textContent === '50 / 50', undefined, {timeout:60000})
+  assert.equal(await page.locator('.rankRow').count(), 50)
+  await text(page, '.rankRow:first-child', /24th St . Mission18,716/)
+  await click(page, 'dock', 'rank-after')
+  await text(page, '.rankRow:first-child', /SFO Airport78/)
+  const [csv] = await Promise.all([page.waitForEvent('download'),click(page, 'dock','stressCsv')])
+  const rows=(await readFile(await csv.path(),'utf8')).trim().split(/\r?\n/)
+  assert.equal(rows.length,51)
+  assert(rows.some(row=>row.startsWith('"24TH",')&&row.includes('"18716","66","18650"')))
+  assert(rows.some(row=>row.startsWith('"SFIA",')&&row.includes('"5688","78","5610"')))
+  await click(page,'dock','inspect-SFIA')
+  await text(page,'#dock h2',/Recovery plan/)
+  assert.deepEqual(await page.locator('.comparison strong').allTextContents(), ['5,688','78'])
+  console.log('50 independent closures · both rankings · CSV totals and SFO plan match')
+}
+
 
 async function checkMap(page, mobile) {
   await text(page, '#impact h1', /29 riders stranded/)
@@ -135,8 +272,19 @@ async function checkRider(page) {
   await click(page, 'dock', 'pass')
   const url = await page.locator('#passLink').getAttribute('href')
   assert.equal(new URL(url).origin, base.origin)
-  assert.equal(await page.locator('.codeBox').getAttribute('href'), url)
   assert.deepEqual(Object.fromEntries(new URL(url).searchParams), { case: 'delay', delay: '12', transfer: '1', pass: '0' })
+  await checkQR(page, url)
+  const [pass] = await Promise.all([page.waitForEvent('popup'), page.locator('.codeBox').click()])
+  await checkPass(pass)
+  await pass.close()
+  await click(page, 'dialog', 'close')
+  await click(page, 'nav', 'map')
+  console.log('Maya · before and after journeys · QR image and linked itinerary match')
+  return url
+}
+
+async function checkQR(page, url) {
+  assert.equal(await page.locator('.codeBox').getAttribute('href'), url)
   // Sample every module of the rendered PNG, including the three-module quiet zone in its scale.
   const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules
   const modules = await page.locator('.codeBox img').evaluate(async (img, n) => {
@@ -151,17 +299,12 @@ async function checkRider(page) {
       Number(rgba[4 * (center(Math.floor(i / n)) * side + center(i % n))] < 128))
   }, size)
   assert.deepEqual(modules, [...data], 'QR image differs from the pass URL')
-  const [pass] = await Promise.all([page.waitForEvent('popup'), page.locator('.codeBox').click()])
-  await checkPass(pass)
-  await pass.close()
-  await click(page, 'dialog', 'close')
-  await click(page, 'nav', 'map')
-  console.log('Maya · before and after journeys · QR image and linked itinerary match')
-  return url
 }
 
 async function desktop(page) {
   await page.goto(base.href)
+  await checkCity(page, false)
+  await click(page, 'nav', 'map')
   await checkMap(page, false)
   await review(page, '29', '0')
   await text(page, '.actions', /express bus · 6 min.*Millbrae train · 1 min/s)
@@ -205,12 +348,20 @@ async function desktop(page) {
   await click(page, 'dock', 'log')
   await text(page, '#dock h2', /Verified replay/)
   console.log('Daly City elevator reroute · second verified delay preset')
+  await click(page, 'nav', 'city')
+  await checkNightShift(page, true)
+  await checkPersonalPass(page)
+  await checkSweep(page)
   return url
 }
 
 console.log('Anonymous smoke test', base.href)
 const passURL = await run(false, desktop)
 await run(true, async page => {
+  await page.goto(base.href)
+  await checkCity(page, true)
+  await checkNightShift(page)
+  await checkPersonalPass(page)
   await page.goto(passURL)
   await checkPass(page)
   await page.locator('#pass .openPass').click()

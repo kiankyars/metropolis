@@ -1,0 +1,691 @@
+.urban header {
+  background: #050b15b3;
+  backdrop-filter: blur(10px);
+  border-color: #9ab6d425;
+}
+.urban #overlay {
+  background:
+    linear-gradient(0deg, #010712c9 0, transparent 29%),
+    radial-gradient(ellipse at top left, #030c208c 0, transparent 42%);
+}
+.urban #impact {
+  top: calc(var(--head) + 4.4vh);
+  left: clamp(23px, 3.3vw, 80px);
+  filter: drop-shadow(0 2px 10px #0007);
+}
+.urban #impact .city {
+  font-size: 12px;
+  letter-spacing: 0.13em;
+  color: #f0f7ff;
+}
+.urban #impact h1 {
+  margin: 14px 0 13px;
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+}
+.urban #impact h1 span {
+  font-size: clamp(45px, 5.1vw, 86px);
+  font-weight: 530;
+  line-height: 1;
+  letter-spacing: -0.064em;
+  font-variant-numeric: tabular-nums;
+}
+.urban #impact h1 em {
+  font-size: clamp(19px, 1.65vw, 32px);
+  letter-spacing: -0.044em;
+  font-weight: 465;
+  font-style: normal;
+}
+.crowdKey {
+  display: flex;
+  gap: 19px;
+  align-items: center;
+  color: #e6eef8;
+  line-height: 1.6;
+  font-size: 11.8px;
+}
+.crowdKey span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.crowdKey i {
+  width: 6px;
+  height: 6px;
+  background: #5cf5ff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #5cf5ffbb;
+}
+.crowdKey span:nth-child(2) i {
+  background: #ffac4a;
+  box-shadow: 0 0 8px #ffac4a99;
+}
+.crowdKey span:nth-child(3) i {
+  background: #ffe871;
+  box-shadow: 0 0 8px #ffeb6a99;
+}
+.crowdKey b {
+  color: white;
+  font: 12px var(--mono);
+}
+.cityCaption {
+  font-size: 11px;
+  color: #c2d3e4;
+  margin-top: 7px;
+  letter-spacing: 0.005em;
+}
+.urban #dock {
+  align-items: end;
+  justify-content: flex-end;
+  width: auto;
+  bottom: calc(var(--ctrl) + 4px);
+}
+.urban #dock.details {
+  width: var(--width);
+}
+.urban #mode {
+  left: 50%;
+  bottom: calc(var(--ctrl) + 6px);
+}
+.entrypoint,
+.cameraBar,
+.shiftButtons {
+  pointer-events: auto;
+}
+.entrypoint {
+  display: flex;
+  flex-direction: column;
+  border-radius: 15px;
+  background: #06111fe5;
+  backdrop-filter: blur(24px);
+  padding: 6px 6px 3px;
+  border: 1px solid #9bb7cc42;
+  box-shadow: 0 5px 24px #01051347;
+}
+.night {
+  border-radius: 10px;
+  background: var(--mint);
+  color: #051e1c;
+  padding: 16px;
+  gap: 13px;
+  letter-spacing: -0.025em;
+  font-size: 15px;
+  font-weight: 660;
+  text-align: left;
+}
+.night em {
+  display: block;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 480;
+  letter-spacing: -0.012em;
+  margin-top: 4px;
+}
+.night > svg {
+  margin-left: 12px;
+}
+.night:hover {
+  background: #a0ffe6;
+}
+.nightIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #062f30;
+  color: #81f7d5;
+  width: 32px;
+  height: 32px;
+}
+.nightIcon svg {
+  width: 14px;
+  fill: currentColor;
+}
+.exploreBtn {
+  padding: 11px 7px;
+  font-size: 12px;
+  justify-content: center;
+}
+.exploreBtn svg {
+  color: #b3c5d6;
+}
+.cameraBar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 12px;
+  padding: 4px;
+  background: #06111fe3;
+  backdrop-filter: blur(20px);
+  border: 1px solid #a3bfd443;
+}
+.cameraBar .shot {
+  gap: 10px;
+  min-width: 144px;
+  padding: 9px 3px;
+}
+.cameraBar .shot svg:first-child {
+  color: var(--mint);
+}
+.cameraBar .shot svg:last-child {
+  color: #b9c9d9;
+}
+.cameraBar button {
+  font-size: 12px;
+  padding: 9px 11px;
+}
+.cameraBar .activeTour,
+.group .activeTour {
+  background: #2345419e;
+  color: var(--mint);
+}
+.urban .metro-map .metro-shade {
+  opacity: 0.45;
+}
+.panorama .metro-stop .metro-label:not(.active) {
+  font-weight: 540;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #f8fbff;
+  background: #04111ec4;
+  border: 1px solid #b9d9ef40;
+}
+.panorama .metro-label.above {
+  top: -8px;
+}
+.panorama .metro-label.below {
+  top: 31px;
+}
+#stationMoment .comparison strong {
+  color: var(--white);
+}
+#riderMoment {
+  margin: 15px 0 0;
+  background: #102f36;
+  color: var(--mint);
+  padding: 11px 13px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.metroItin {
+  margin-top: 9px;
+}
+.story #mapTools,
+.story .crowdKey,
+.story .cityCaption {
+  display: none;
+}
+.story #impact {
+  max-width: min(560px, 68%);
+}
+.story #impact h1 {
+  font-size: clamp(32px, 3.6vw, 65px);
+  line-height: 1.06;
+  margin: 13px 0;
+}
+.story #impact p {
+  color: #eef8ff;
+  font-size: clamp(14px, 1.25vw, 22px);
+  line-height: 1.5;
+  max-width: 450px;
+  text-wrap: pretty;
+  text-shadow:
+    0 1px 5px #000,
+    0 2px 14px #000;
+}
+.storyLine,
+.shiftButtons {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.shiftButtons {
+  background: #06111fdb;
+  border: 1px solid #b2c9de42;
+  padding: 5px;
+  border-radius: 12px;
+  backdrop-filter: blur(16px);
+}
+.shiftButtons .secondary:first-child {
+  background: var(--mint);
+  color: #0b2220;
+}
+.storyLine {
+  flex: 1;
+}
+.storyLine button {
+  flex: 1;
+  height: 35px;
+}
+.storyLine i {
+  background: #304054;
+  border-radius: 4px;
+  display: block;
+  width: 100%;
+  height: 4px;
+}
+.storyLine .now i {
+  background: linear-gradient(90deg, var(--mint) var(--done), #576576 var(--done));
+}
+.storyLine .past i,
+.storyLine button:hover i {
+  background: var(--mint);
+}
+#elapsed {
+  font: 12px var(--mono);
+  color: #cfdbeb;
+}
+.urban .panel .foot > .textButton {
+  padding-bottom: 0;
+}
+
+@media (max-width: 1100px) {
+  .urban #mode {
+    left: 42%;
+  }
+  nav button {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 920px) {
+  nav button {
+    font-size: 11px;
+    gap: 5px;
+    padding: 0 6px;
+  }
+  .urban #impact {
+    max-width: 74%;
+  }
+  .urban #mode {
+    left: 36%;
+  }
+  .cameraBar .shot {
+    min-width: 116px;
+    gap: 6px;
+  }
+  .night {
+    padding: 11px;
+    font-size: 14px;
+  }
+  .urban .metro-attribution {
+    font-size: 9px;
+  }
+}
+@media (max-width: 759px) {
+  nav button {
+    font-size: 12px;
+    width: 32px;
+  }
+  .right [data-do='help'] {
+    display: none;
+  }
+  .urban #impact {
+    left: 17px;
+    top: calc(var(--head) + 19px);
+    max-width: calc(100% - 59px);
+  }
+  .urban #impact .city {
+    font-size: 9px;
+  }
+  .urban #impact h1 {
+    gap: 9px;
+    margin: 7px 0;
+  }
+  .urban #impact h1 span {
+    font-size: 37px;
+  }
+  .urban #impact h1 em {
+    font-size: 17px;
+  }
+  .crowdKey {
+    gap: 10px;
+    font-size: 10px;
+    flex-wrap: wrap;
+  }
+  .crowdKey b {
+    font-size: 10px;
+  }
+  .crowdKey span {
+    gap: 3px;
+  }
+  .cityCaption {
+    font-size: 10px;
+    margin-top: 2px;
+  }
+  .urban #dock {
+    top: auto;
+    bottom: 69px;
+    height: auto;
+    align-items: center;
+    justify-content: center;
+  }
+  .urban #dock.details {
+    width: auto;
+    height: auto;
+    max-height: 38dvh;
+    bottom: 69px;
+  }
+  .urban #dock.details .panel {
+    max-height: 38dvh;
+    height: auto;
+  }
+  .urban #mode {
+    left: 50%;
+    bottom: 176px;
+  }
+  .urban:has(#dock.details) #mode,
+  .urban:has(#dock.details) .metro-attribution {
+    display: none;
+  }
+  .urban .metro-map {
+    --map-attribution-bottom: 224px;
+  }
+  .entrypoint {
+    width: 100%;
+    max-width: 377px;
+    padding: 3px;
+  }
+  .night {
+    width: 100%;
+    padding: 10px 13px;
+  }
+  .night > svg {
+    margin-left: auto;
+  }
+  .night em {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+  .exploreBtn {
+    padding: 7px;
+    font-size: 11px;
+  }
+  .cameraBar {
+    padding: 2px;
+    gap: 0;
+  }
+  .cameraBar button {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+  .story #impact h1 {
+    font-size: 28px;
+  }
+  .story #impact p {
+    font-size: 13px;
+    max-width: 100%;
+  }
+  .story .metro-map {
+    --map-attribution-bottom: 133px;
+  }
+  .story #elapsed {
+    font-size: 10px;
+  }
+  .storyLine {
+    gap: 4px;
+  }
+  .shiftButtons .secondary {
+    font-size: 11px;
+    white-space: nowrap;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 370px) {
+  nav button {
+    width: 27px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+}
+
+.crowdKey span[hidden] {
+  display: none;
+}
+.crowdKey span:nth-child(4) i {
+  background: #ff7458;
+  box-shadow: 0 0 9px #ff795d;
+}
+.cameraBar .shot span {
+  white-space: nowrap;
+}
+.urban .metro-map .metro-person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  z-index: 3;
+  box-shadow:
+    0 0 10px #06172693,
+    0 6px 22px #021a2b99;
+}
+.urban .metro-person::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 17px;
+  background: #fff;
+}
+.urban .metro-person::before {
+  content: '';
+  background: #198477;
+  border-radius: 50%;
+  height: 6px;
+  width: 6px;
+}
+.story #mode {
+  display: block;
+}
+.connections {
+  display: flex;
+  gap: 0;
+  align-items: stretch;
+  border-radius: 11px;
+  background: #06111fdf;
+  border: 1px solid #b2ced440;
+  backdrop-filter: blur(12px);
+  padding: 4px;
+  white-space: nowrap;
+}
+.connections > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  color: #d6e1ea;
+  padding: 9px 15px;
+  border-radius: 7px;
+}
+.connections .active {
+  background: #91b9dc22;
+  color: white;
+}
+.connections .blocked {
+  color: #ff9a81;
+}
+.connections .held {
+  color: var(--mint);
+}
+.connections b {
+  display: block;
+  font: 13px var(--mono);
+  margin-top: 3px;
+}
+.story .metro-map button {
+  pointer-events: none;
+}
+.story #impact {
+  pointer-events: none;
+}
+@media (max-width: 759px) {
+  .story #mode {
+    bottom: 135px;
+    max-width: 98%;
+  }
+  .connections > div {
+    gap: 5px;
+    font-size: 10px;
+    padding: 7px 9px;
+  }
+  .connections svg {
+    width: 13px;
+  }
+  .connections b {
+    font-size: 11px;
+  }
+  .story .metro-map {
+    --map-attribution-bottom: 202px;
+  }
+  .cameraBar .shot {
+    min-width: 130px;
+  }
+}
+@media (max-width: 355px) {
+  .connections svg {
+    display: none;
+  }
+}
+
+.urban .pickPerson {
+  display: flex;
+  margin-top: 13px;
+  padding: 7px 11px;
+  background: #06141e8e;
+  font-size: 12px;
+  border-color: #c3e3f74d;
+  color: var(--white);
+}
+.urban .pickPerson svg:first-child {
+  color: var(--mint);
+}
+.urban .pickPerson:hover {
+  background: #12273de0;
+}
+.urban.tracking .pickPerson {
+  display: none;
+}
+.personal {
+  padding-top: 16px;
+}
+.personal .eyebrow {
+  color: var(--bad);
+}
+.personal .comparison {
+  margin: 9px 0;
+}
+.personal .switch {
+  display: flex;
+  width: 100%;
+  gap: 5px;
+}
+.personal .switch button {
+  flex: 1;
+  padding: 7px 3px;
+  text-align: center;
+  font-size: 11px;
+}
+.personal + #riderMoment {
+  margin-top: 10px;
+}
+.personal + #riderMoment + .metroItin .row {
+  padding: 8px 0;
+}
+@media (max-width: 759px) {
+  .urban .pickPerson {
+    margin-top: 7px;
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+}
+
+.labActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 4px;
+}
+.labActions::after {
+  order: 1;
+  content: '';
+  width: 1px;
+  height: 14px;
+  background: #a4bedc2d;
+}
+.labActions button:last-child {
+  order: 2;
+}
+.labActions button {
+  font-size: 11.5px;
+  flex: 1 0 auto;
+}
+.labActions button:hover {
+  color: var(--mint);
+}
+.labActions button:hover svg {
+  color: inherit;
+}
+.pickedHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.tinyPass {
+  font-size: 11.5px;
+  color: var(--mint);
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #6ef5cf36;
+  white-space: nowrap;
+}
+#riderMoment.noRoute {
+  background: #351e25;
+  color: var(--bad);
+}
+@media (max-width: 759px) {
+  .tinyPass {
+    padding: 5px;
+    font-size: 11px;
+  }
+  .urban.tracking .metro-person {
+    margin-top: -60px;
+  }
+  .urban.tracking .metro-person::after {
+    height: 52px;
+  }
+  .labActions button {
+    font-size: 11px;
+  }
+}
+
+.urban.minimal header,
+.urban.minimal #time,
+.urban.minimal #mapTools button:not([data-do='clean']),
+.urban.minimal .metro-stop .metro-label {
+  display: none;
+}
+.urban.minimal #mapTools {
+  opacity: 0.18;
+  bottom: 22px;
+  top: auto;
+  left: auto;
+  right: 22px;
+}
+.urban.minimal #mapTools:is(:hover, :focus-within) {
+  opacity: 1;
+}
+.urban.minimal .metro-map {
+  --map-attribution-bottom: 14px;
+}
+.urban.minimal #overlay {
+  background: none;
+}
+.urban .metro-map .metro-attribution {
+  color: #daebfbba;
+  text-shadow: 0 1px 5px #040b17;
+}

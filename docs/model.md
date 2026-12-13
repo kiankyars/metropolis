@@ -53,6 +53,21 @@ These runs use seed 42 and one minute to change vehicles. The scenario specifies
 
 **Shuttle assumptions.** Serve up to two nearby adjacent stations from the regular map, requiring an active rail stop for elevator alternatives. Depart every ten minutes from 07:30 through 02:30 the next day. Estimate each one-way run as two minutes plus the straight-line distance multiplied by 1.35 at 24 km/h, rounded up. Allocate enough vehicles for a round trip and at least three minutes at each turnaround. Check the sequence of each proposed vehicle's runs. The curb coordinates are station proxies. Road alignment, staffing, curb access, actual accessibility, physical capacity, track conflicts and knock-on delays require human review.
 
+## Watching the city
+
+The animated population assigns each of the 66,137 modeled journeys a stable integer in demand order. IDs preserve the origin, destination and recorded exit hour across experiments. The same scenario and seed reconstruct the same person's boarding times, transfers, destination and QR itinerary. Changing the transfer buffer or reassigning a late exit to the last connection can change the departure time.
+
+The city counter covers all stations. At 5:07 PM with default settings, 2,588 people are riding, 2,048 are walking and 528 are waiting. Each active person is drawn individually if in view. Cyan shows riders aboard vehicles, orange shows walking, yellow shows waiting and red shows people without an onward route. A stranded person remains visible for 15 simulated minutes or through the end of the last train experiment. The dispatch result counts the full incident cohort once over the day. It differs from the number of people currently visible.
+
+Passenger positions on vehicles spread along the route for visibility. Walking takes a modeled 8–12 minutes on illustrative neighborhood grids. A walk or road light is not GPS data. The scene uses terrain, building footprints, detailed landmark models, animated traffic and reflected light. Transit paths and people are drawn over the buildings so underground trains remain visible. The night lighting is an artistic treatment throughout the replay.
+
+The 29-person experiment only retimes its selected cohort. Other riders follow their original paths, including two local bus passengers outside this cohort. Station boards count a boarding or alighting only if its time matches the call shown. The model does not propagate crowding, blocking or track conflicts.
+
+## Testing every station
+
+A browser worker runs the same routing and timetable checks for 50 independent closures. For each case, it removes regular boarding and alighting, evaluates the proposed shuttles, then reports the number stranded in each timetable. The CSV includes affected demand, riders reconnected, extra vehicles, connecting stops and check results. A trip can be affected by several different closures, so the rows must not be summed. Selecting a result reconstructs its complete dispatch plan with the same transfer setting.
+
+
 ## Reproduce and audit
 
 The [committed data](../public/data/transit.json) is sufficient for offline tests. `python3 scripts/transit.py` fetches the source archives, checks both SHA-256 digests and regenerates the data. The upstream timetable URL changes over time. To use exact archived files, pass the GTFS ZIP and hourly CSV.GZ paths as the two arguments. Digests are also recorded under `network.sources`.

@@ -24,5 +24,7 @@ export function readLink(query, network) {
   if (scenario.type === 'delay') scenario.delay = n('delay', 1, 30, type === 'slow' ? 14 : 12)
   else if (type === 'fleet') scenario.cut = n('cut', 5, 60, 20)
   else if (network.stations.some((s) => s.id === p.get('station'))) scenario.station = p.get('station')
-  return { scenario, pass: n('pass', 0, 7, null) }
+  const key=p.get('pass')
+  const individual=/^rider-[1-9]\d{0,5}$/.test(key)&&Number(key.slice(6))<=network.demand.reduce((n,r)=>n+r[3],0)
+  return { scenario, pass: individual?key:n('pass', 0, 7, null) }
 }
