@@ -1,0 +1,11 @@
+.env*
+.git/
+node_modules/
+scripts/
+test/
+output/
+.cache/
+docs/
+dist/
+README.md
+*.log

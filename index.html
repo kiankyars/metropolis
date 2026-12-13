@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070d17"><title>Metropolis · Bay Area transit simulator</title>
+<meta name="description" content="Disrupt a real Bay Area timetable, follow the last rider home and export a checked recovery plan.">
+<link rel="icon" href="/mark.svg"><link rel="preload" href="/data/transit.json" as="fetch" crossorigin>
+</head>
+<body>
+<main id="app">
+  <div id="map" aria-label="Interactive Bay Area transit map"></div>
+  <div id="overlay"></div>
+  <header>
+    <a class="brand" href="./"><img width="34" height="34" src="/mark.svg" alt="">Metropolis</a>
+    <nav aria-label="Views" id="nav"></nav>
+    <div class="right" id="right"></div>
+  </header>
+  <section id="impact" aria-label="Modeled impact" aria-live="polite"></section>
+  <aside id="dock" aria-label="Simulation controls"></aside>
+  <div id="mapTools"></div>
+  <div id="mode"></div>
+  <section id="time" aria-label="Service day playback"></section>
+  <dialog id="dialog"></dialog>
+  <div role="status" id="notice"></div>
+  <div id="loading"><img src="/mark.svg" width="44" height="44" alt=""><b>Metropolis</b><span>Loading the Bay Area…</span></div>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>

@@ -1,0 +1,119 @@
+{
+  "generatedAt": "2026-12-13T23:01:09.454Z",
+  "scenario": {
+    "type": "delay",
+    "station": "24TH",
+    "delay": 14,
+    "transfer": 2,
+    "cut": 20,
+    "seed": 42
+  },
+  "report": {
+    "headline": "Hold bus 2098132 9 min and final train 5 min to save transfer",
+    "brief": "Bus 2098132 now leaves 24th St at 1:35 AM. The final Millbrae train now leaves Daly City at 1:52 AM and arrives at 2:07 AM. Bus 2098133 would need the same 9-minute hold, but its longer route forces a 20-minute train hold, 29 minutes in total versus 14.",
+    "caveat": "Ask dispatch to confirm the 2-minute transfer times are realistic and that both the bus and the train crews and vehicles are available for these holds.",
+    "holds": [
+      {
+        "tripId": "2098132",
+        "at": "24TH",
+        "minutes": 9
+      },
+      {
+        "tripId": "2096771",
+        "at": "DALY",
+        "minutes": 5
+      }
+    ]
+  },
+  "board": {
+    "channel": "metropolis/dispatch",
+    "taskId": "msg_ebe8e875-e47f-4b83-b956-795cb88670be_1",
+    "tasks": [
+      {
+        "id": "msg_ebe8e875-e47f-4b83-b956-795cb88670be_1",
+        "label": "Dispatch proposal",
+        "state": "completed"
+      },
+      {
+        "id": "msg_3f65acc2-d40a-4a6c-8855-29e460a59e23_1",
+        "label": "Independent replay",
+        "state": "completed"
+      },
+      {
+        "id": "msg_086ec4b1-111e-453d-b4d5-351c78812005_1",
+        "label": "Dispatcher review",
+        "state": "blocked"
+      }
+    ],
+    "reason": "Confirm vehicle availability, operator limits and platform transfer times. No live service changes."
+  },
+  "factory": {
+    "sessionId": "34712cc4-9978-4f46-8731-d22c8c98ba93",
+    "model": "claude-opus-5-5",
+    "method": "droid exec",
+    "durationMs": 7239,
+    "rounds": 1,
+    "trials": [
+      {
+        "busId": "2098132",
+        "busHold": 9,
+        "trainHold": 5,
+        "first": 2,
+        "second": 2,
+        "feasible": true,
+        "arrival": 1567
+      },
+      {
+        "busId": "2098133",
+        "busHold": 9,
+        "trainHold": 20,
+        "first": 2,
+        "second": 2,
+        "feasible": true,
+        "arrival": 1582
+      }
+    ]
+  },
+  "sandbox": {
+    "id": "sbx_9rfmhWxmS7sQ8rK5aIcYLJBgEvHf",
+    "commandId": "cmd_647b59f8b0384dfca8ea7ec58afc",
+    "exitCode": 0
+  },
+  "checks": [
+    {
+      "label": "Missed connection",
+      "ok": true,
+      "detail": "Arrival 1:33 AM · last buses 1:26 AM"
+    },
+    {
+      "label": "24th St Mission",
+      "ok": true,
+      "detail": "2 min to board bus 2098132"
+    },
+    {
+      "label": "Daly City",
+      "ok": true,
+      "detail": "2 min to board train 2096771"
+    },
+    {
+      "label": "Minimum total hold",
+      "ok": true,
+      "detail": "7,442 options tested across 2 final buses"
+    },
+    {
+      "label": "Exported stop times",
+      "ok": true,
+      "detail": "9,674 rows checked · 8 changed"
+    }
+  ],
+  "tested": 7442,
+  "arrival": 1567,
+  "source": "4615d50a164acc8e6e99fee42b74ffd9663e9db40aa9cdb7c556d62a9beefd05",
+  "stopTimesSha256": "c3e0ec74fd262b628bacc6cb89ffd003da4c186cd625c5fff08b872a2c6e4533",
+  "totalRows": 9674,
+  "changedRows": 8,
+  "networkSha256": "10203387cf100fe9bd7bca4ef4a604204b1051b8c82bfe37c492a3befbfc6e23",
+  "verifierSha256": "18ba19b712b5e77af8075d9d1b6ed5ae6cec9f752e4bfcf71aecd9e6b3f93fc5",
+  "auditorSha256": "4987b840be4b4adc8a951b399eb9384fd24289636a900e9e418615ca74f66952",
+  "sha256": "4752c196baf9fc5389c415d40a40d29e00bc5d70208dac458df34b2ed2e2f99d"
+}

@@ -1,0 +1,64 @@
+.metro-map {
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+  background:#07121f;font-family:'Inter Variable',Inter,system-ui,sans-serif;
+  --map-font:'IBM Plex Mono',ui-monospace,monospace;
+}
+.metro-map.is-dragging {cursor:grabbing}
+.metro-map canvas,.metro-map .metro-shade {
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+}
+.metro-shade {
+  background:
+    radial-gradient(ellipse 56% 58% at 44% 47%,transparent 43%,rgba(3,9,18,.23) 81%,rgba(3,9,18,.56) 114%),
+    linear-gradient(to bottom,rgba(4,10,20,.71) 0,rgba(4,10,20,.14) 14%,transparent 34%,transparent 70%,rgba(4,10,20,.18) 86%,#070d17c4);
+}
+.metro-map .metro-glow {mix-blend-mode:screen;opacity:.29;filter:blur(7px) saturate(1.6) brightness(1.3)}
+.metro-map button {
+  position:absolute;left:0;top:0;display:block;font-family:inherit;
+  border:0;padding:0;background:none;box-shadow:none;cursor:pointer;
+  white-space:nowrap;font-size:12px;line-height:1.25;letter-spacing:-.01em;
+  color:#e4f0f7;font-weight:550;text-shadow:0 1px 3px #030916,0 0 5px #030916,0 0 10px #030916,0 0 14px #030916;
+}
+.metro-map [hidden] {display:none!important}
+.metro-map .metro-stop {
+  width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;outline-offset:3px;
+}
+.metro-stop .metro-label {
+  position:absolute;display:flex;flex-direction:column;align-items:start;
+  padding:3px 0;white-space:nowrap;gap:2px;
+  text-align:left;transform:translateY(-50%);top:50%;left:28px;
+}
+.metro-stop .metro-label.left {left:auto;right:28px;align-items:end;text-align:right}
+.metro-stop .metro-label.above {left:50%;top:-4px;transform:translate(-50%,-100%);align-items:center}
+.metro-stop .metro-label.below {left:50%;top:28px;transform:translate(-50%,0%);align-items:center}
+.metro-stop .metro-label b {font-weight:inherit}
+.metro-stop .metro-label em {
+  display:block;font:500 10px/14px var(--map-font);letter-spacing:.025em;
+  text-transform:uppercase;color:var(--pin,#71f7d6)
+}
+.metro-stop .metro-label em:empty {display:none}
+.metro-stop .metro-label.active {
+  font-size:14px;font-weight:650;color:white;padding:7px 10px;
+  background:rgba(6,15,26,.9);border-radius:7px;
+  box-shadow:0 2px 14px #02091363,inset 0 0 0 1px color-mix(in srgb,var(--pin) 49%,transparent);
+}
+.metro-stop:hover,.metro-stop:focus-visible {z-index:3;background:#78ebdf30;outline:1px solid #a9ffed}
+.metro-stop:is(:hover,:focus-visible) .metro-label:not(.active) {
+  display:flex!important;background:#07111df5;box-shadow:0 0 0 1px #ffffff38;padding:5px 8px;border-radius:5px;color:white;
+}
+.metro-map .metro-person {
+  background:#f7f9fc;color:#071423;text-shadow:none;border-radius:12px;padding:4px 8px;
+  font-size:11px;font-weight:670;box-shadow:0 1px 4px #0004,0 3px 18px #041324ba;
+  margin-top:-24px;
+}
+.metro-map .metro-attribution {
+  position:absolute;bottom:var(--map-attribution-bottom,108px);left:18px;
+  color:#a2b3c4bf;font:10px/1.4 var(--map-font);text-decoration:none;text-shadow:0 1px 3px #01050c;
+}
+.metro-map .metro-attribution:hover {color:white;text-decoration:underline}
+@media(max-width:760px){
+  .metro-map .metro-attribution {left:10px;bottom:var(--map-attribution-bottom,min(46%,366px));font-size:8.5px}
+  .metro-stop .metro-label {font-size:10px}
+  .metro-stop .metro-label.active {font-size:12px}
+}

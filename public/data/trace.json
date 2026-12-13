@@ -1,0 +1,250 @@
+{
+  "runs": [
+    {
+      "receiptSha256": "e3c96038a5ce6267bd9de99d743e027d66e4330bd6b36e6f2a13795ec355e75b",
+      "tasks": [
+        {
+          "id": "msg_4d86ad45-9f34-49e1-bff8-6c7b98ca4080_1",
+          "text": "Recover the last Millbrae connection. Train 2096728 is 12 minutes late at 24th St Mission. Allow one minute per transfer. Minimize total holds.",
+          "labels": {
+            "service": "20261115",
+            "step": "plan",
+            "board.task": "completed"
+          },
+          "needs": [],
+          "state": "completed",
+          "createdAt": "2026-12-13T22:54:14.416Z",
+          "events": [
+            {
+              "type": "task.created",
+              "at": "2026-12-13T22:54:14.416Z"
+            },
+            {
+              "type": "task.claimed",
+              "at": "2026-12-13T22:54:14.664Z",
+              "actor": "factory-droid",
+              "epoch": 1
+            },
+            {
+              "type": "task.blocked",
+              "at": "2026-12-13T22:54:14.882Z",
+              "actor": "factory-droid",
+              "kind": "needs_input"
+            },
+            {
+              "type": "task.unblocked",
+              "at": "2026-12-13T22:55:40.278Z"
+            },
+            {
+              "type": "task.claimed",
+              "at": "2026-12-13T22:55:40.399Z",
+              "actor": "factory-droid",
+              "epoch": 2
+            },
+            {
+              "type": "message.posted",
+              "at": "2026-12-13T22:55:49.481Z",
+              "actor": "factory-droid"
+            },
+            {
+              "type": "task.completed",
+              "at": "2026-12-13T22:55:49.644Z",
+              "actor": "factory-droid",
+              "epoch": 2
+            }
+          ],
+          "reply": "Bus 2098132 now leaves 24th St at 1:32 AM and train 2096771 leaves Daly City at 1:48 AM, reaching Millbrae at 2:03 AM. Bus 2098133 was rejected because it needs 22 total hold minutes (6 bus, 16 train), compared with 7 for the direct bus.",
+          "result": "[{\"tripId\":\"2098132\",\"at\":\"24TH\",\"minutes\":6},{\"tripId\":\"2096771\",\"at\":\"DALY\",\"minutes\":1}]"
+        },
+        {
+          "id": "msg_c67d1bdb-93d5-45f5-b0a8-acfd68bf9a67_1",
+          "text": "Compare the proposed repair against both final buses and all whole-minute holds up to one hour.",
+          "labels": {
+            "service": "20261115",
+            "step": "verify",
+            "board.task": "completed"
+          },
+          "needs": [
+            "msg_4d86ad45-9f34-49e1-bff8-6c7b98ca4080_1"
+          ],
+          "state": "completed",
+          "createdAt": "2026-12-13T22:54:14.417Z",
+          "events": [
+            {
+              "type": "task.created",
+              "at": "2026-12-13T22:54:14.417Z"
+            },
+            {
+              "type": "task.ready",
+              "at": "2026-12-13T22:55:49.644Z"
+            },
+            {
+              "type": "task.claimed",
+              "at": "2026-12-13T22:55:49.858Z",
+              "actor": "vercel-sandbox",
+              "epoch": 1
+            },
+            {
+              "type": "message.posted",
+              "at": "2026-12-13T22:55:52.699Z",
+              "actor": "vercel-sandbox"
+            },
+            {
+              "type": "task.completed",
+              "at": "2026-12-13T22:55:52.888Z",
+              "actor": "vercel-sandbox",
+              "epoch": 1
+            }
+          ],
+          "reply": "Arrival 1:31 AM · last buses 1:26 AM\n1 min to board bus 2098132\n1 min to board train 2096771\n7,442 options tested across 2 final buses\n9,674 rows checked · 8 changed",
+          "result": "Verified 7442 combinations"
+        },
+        {
+          "id": "msg_f11d220b-f287-4dbd-9ef0-d6d59fe615f9_1",
+          "text": "Review dispatch feasibility before operational use. Simulation only.",
+          "labels": {
+            "service": "20261115",
+            "step": "review",
+            "board.task": "blocked"
+          },
+          "needs": [
+            "msg_c67d1bdb-93d5-45f5-b0a8-acfd68bf9a67_1"
+          ],
+          "state": "blocked",
+          "createdAt": "2026-12-13T22:54:14.418Z",
+          "events": [
+            {
+              "type": "task.created",
+              "at": "2026-12-13T22:54:14.418Z"
+            },
+            {
+              "type": "task.ready",
+              "at": "2026-12-13T22:55:52.888Z"
+            },
+            {
+              "type": "task.blocked",
+              "at": "2026-12-13T22:55:53.065Z",
+              "kind": "awaiting_approval"
+            }
+          ],
+          "reason": "Confirm vehicle availability, operator limits and platform transfer times. No live service changes."
+        }
+      ]
+    },
+    {
+      "receiptSha256": "4752c196baf9fc5389c415d40a40d29e00bc5d70208dac458df34b2ed2e2f99d",
+      "tasks": [
+        {
+          "id": "msg_ebe8e875-e47f-4b83-b956-795cb88670be_1",
+          "text": "Recover the last Millbrae connection. Train 2096728 is 14 minutes late at 24th St Mission. Allow 2 minutes per transfer. Minimize total holds.",
+          "labels": {
+            "service": "20261115",
+            "step": "plan",
+            "board.task": "completed"
+          },
+          "needs": [],
+          "state": "completed",
+          "createdAt": "2026-12-13T23:00:55.483Z",
+          "events": [
+            {
+              "type": "task.created",
+              "at": "2026-12-13T23:00:55.483Z"
+            },
+            {
+              "type": "task.claimed",
+              "at": "2026-12-13T23:00:55.734Z",
+              "actor": "factory-droid",
+              "epoch": 1
+            },
+            {
+              "type": "message.posted",
+              "at": "2026-12-13T23:01:05.522Z",
+              "actor": "factory-droid"
+            },
+            {
+              "type": "task.completed",
+              "at": "2026-12-13T23:01:05.734Z",
+              "actor": "factory-droid",
+              "epoch": 1
+            }
+          ],
+          "reply": "Bus 2098132 now leaves 24th St at 1:35 AM. The final Millbrae train now leaves Daly City at 1:52 AM and arrives at 2:07 AM. Bus 2098133 would need the same 9-minute hold, but its longer route forces a 20-minute train hold, 29 minutes in total versus 14.",
+          "result": "[{\"tripId\":\"2098132\",\"at\":\"24TH\",\"minutes\":9},{\"tripId\":\"2096771\",\"at\":\"DALY\",\"minutes\":5}]"
+        },
+        {
+          "id": "msg_3f65acc2-d40a-4a6c-8855-29e460a59e23_1",
+          "text": "Compare the proposed repair against both final buses and all whole-minute holds up to one hour.",
+          "labels": {
+            "service": "20261115",
+            "step": "verify",
+            "board.task": "completed"
+          },
+          "needs": [
+            "msg_ebe8e875-e47f-4b83-b956-795cb88670be_1"
+          ],
+          "state": "completed",
+          "createdAt": "2026-12-13T23:00:55.484Z",
+          "events": [
+            {
+              "type": "task.created",
+              "at": "2026-12-13T23:00:55.484Z"
+            },
+            {
+              "type": "task.ready",
+              "at": "2026-12-13T23:01:05.734Z"
+            },
+            {
+              "type": "task.claimed",
+              "at": "2026-12-13T23:01:05.891Z",
+              "actor": "vercel-sandbox",
+              "epoch": 1
+            },
+            {
+              "type": "message.posted",
+              "at": "2026-12-13T23:01:08.938Z",
+              "actor": "vercel-sandbox"
+            },
+            {
+              "type": "task.completed",
+              "at": "2026-12-13T23:01:09.104Z",
+              "actor": "vercel-sandbox",
+              "epoch": 1
+            }
+          ],
+          "reply": "Arrival 1:33 AM · last buses 1:26 AM\n2 min to board bus 2098132\n2 min to board train 2096771\n7,442 options tested across 2 final buses\n9,674 rows checked · 8 changed",
+          "result": "Verified 7442 combinations"
+        },
+        {
+          "id": "msg_086ec4b1-111e-453d-b4d5-351c78812005_1",
+          "text": "Review dispatch feasibility before operational use. Simulation only.",
+          "labels": {
+            "service": "20261115",
+            "step": "review",
+            "board.task": "blocked"
+          },
+          "needs": [
+            "msg_3f65acc2-d40a-4a6c-8855-29e460a59e23_1"
+          ],
+          "state": "blocked",
+          "createdAt": "2026-12-13T23:00:55.485Z",
+          "events": [
+            {
+              "type": "task.created",
+              "at": "2026-12-13T23:00:55.485Z"
+            },
+            {
+              "type": "task.ready",
+              "at": "2026-12-13T23:01:09.104Z"
+            },
+            {
+              "type": "task.blocked",
+              "at": "2026-12-13T23:01:09.303Z",
+              "kind": "awaiting_approval"
+            }
+          ],
+          "reason": "Confirm vehicle availability, operator limits and platform transfer times. No live service changes."
+        }
+      ]
+    }
+  ]
+}
