@@ -122,6 +122,10 @@ function appendPath(list, trip, i, depart, path) {
 }
 
 function profile(arcs, dest, transfer) {
+  return connectionProfile(arcs, dest, transfer).options
+}
+
+export function connectionProfile(arcs, dest, transfer) {
   const options = Object.create(null)
   const onBoard = new Map()
   const coliseum = [[], [], []]
@@ -152,7 +156,7 @@ function profile(arcs, dest, transfer) {
     appendPath(options[from] ??= [], trip, i, depart, path)
     if (from === 'COLS' && transfer < 4) appendPath(coliseum[airportSide(trip.platforms[i])], trip, i, depart, path)
   }
-  return options
+  return { options, onward }
 }
 
 function legsOf(path) {
@@ -355,6 +359,7 @@ function summarize(trips, groups) {
 }
 
 export { shift, journeyLeg, summarize }
+export { baseline, indexTrips, atOrAfter, interchange, legsOf, examples, validConnections }
 
 export function verifyTrips(network, trips) {
   const stations = new Set(network.stations.map(s => s.id))

@@ -77,7 +77,7 @@ function feedFiles(network, plan) {
 }
 
 export async function exportFeed(network, scenario, plan) {
-  for (const key of ['type', 'transfer', 'delay', 'station', 'cut', 'seed']) {
+  for (const key of ['type', 'transfer', 'delay', 'station', 'cut', 'seed', 'a', 'b', 'at', 'duration', 'fleet']) {
     if (scenario[key] != null && plan.scenario[key] !== scenario[key]) throw new Error('Recalculate the schedule before exporting')
   }
   const files = feedFiles(network, plan)

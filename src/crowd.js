@@ -88,7 +88,22 @@ function match(groups, plan) {
   for (const g of groups) g.change = null
   if (!plan) return
   let assigned = 0
-  if (plan.scenario.type === 'delay') {
+  if (plan.scenario.type === 'block') {
+    for (const change of plan.journeys()) {
+      const g = groups[change.index]
+      if (
+        !g ||
+        g.change ||
+        g.from !== change.from ||
+        g.to !== change.to ||
+        g.count !== change.count ||
+        g.ready !== change.ready
+      )
+        throw new Error('Incident rider mismatch')
+      g.change = change
+      assigned += g.count
+    }
+  } else if (plan.scenario.type === 'delay') {
     const late = new Map()
     for (const g of plan.journeys()) late.set(g.from + ':' + g.to, g)
     for (const g of groups) {
@@ -141,6 +156,7 @@ export function createRiderIndex(network, transfer, seed) {
       ready: g.change?.ready ?? g.ready,
       before: g.change?.before ?? g.legs,
       after: g.change?.after ?? g.legs,
+      ...(g.change?.rerouted ? { rerouted: g.change.rerouted, reroutedServed: g.change.reroutedServed } : {}),
       beforeServed: g.change?.beforeServed ?? true,
       afterServed: g.change?.afterServed ?? true,
       affected: !!g.change,
@@ -247,6 +263,8 @@ const palette = [
   ['#ff7600', '#ffa81e', '#ffce63'], // on foot
   ['#f6be08', '#ffe855', '#ffffac'], // waiting
   ['#ff211b', '#ff5136', '#ffc188'], // stranded
+  ['#ff4c19', '#ff805c', '#ffe1cb'], // delayed
+  ['#00e48d', '#38ffaf', '#e2fff4'], // relief bus
 ]
 
 function paint(ctx, layer, color, scale) {
@@ -315,6 +333,25 @@ export function createCrowd(network, geometry) {
     for (const g of people.groups) {
       const legs = g.change?.[phase] ?? g.legs
       g.current = legs
+      g.lateFrom = Infinity
+      if (g.change && plan?.scenario.type === 'block') {
+        const due = g.legs.at(-1)?.arrive
+        if (!g.change[phase + 'Served'] || legs.at(-1)?.arrive > due) {
+          for (const leg of g.legs) {
+            const revised = phaseTrips.get(leg.tripId)
+            const first = vehicles.get(leg.tripId)
+            if (!revised || revised === first) continue
+            const a = first.departures.indexOf(leg.depart),
+              b = first.arrivals.indexOf(leg.arrive)
+            for (let i = a; i < b; i++)
+              if (revised.departures[i] > first.departures[i]) {
+                g.lateFrom = first.departures[i]
+                break
+              }
+            if (Number.isFinite(g.lateFrom)) break
+          }
+        }
+      }
       g.start = g.change?.ready ?? g.ready
       g.end = legs.at(-1)?.arrive ?? g.start
       g.served = legs.at(-1)?.to === g.to
@@ -364,10 +401,11 @@ export function createCrowd(network, geometry) {
   // times, but every person has their own access paths, walk times and seat.
   function state(g, time) {
     if (time < g.start) return { kind: 2, stop: g.from, inbound: true }
-    for (const leg of g.current) {
+    const scheduled = plan?.scenario.type === 'block' && time < plan.scenario.at
+    for (const leg of scheduled ? g.legs : g.current) {
       if (time < leg.depart) return { kind: 3, stop: leg.from }
       if (time < leg.arrive) {
-        const trip = (g.change ? phaseTrips : vehicles).get(leg.tripId)
+        const trip = (g.change && !scheduled ? phaseTrips : vehicles).get(leg.tripId)
         if (!tracks.has(trip)) tracks.set(trip, track(trip, geometry))
         return { kind: trip.mode === 'bus' ? 1 : 0, rail: tracks.get(trip), leg }
       }
@@ -465,7 +503,8 @@ export function createCrowd(network, geometry) {
     for (const g of buckets[Math.floor(time / interval)] ?? []) {
       if (time >= g.until || time < g.start - 12) continue
       const s = state(g, time)
-      const layer = layers[s.kind]
+      const late = time >= g.lateFrom && time < g.end
+      const layer = layers[s.rail?.trip.shuttle && plan?.scenario.type === 'block' ? 6 : late ? 5 : s.kind]
       for (let id = g.first; id < g.first + g.count; id++) {
         const p = locate(g, s, id, time)
         if (!p) continue
@@ -499,7 +538,9 @@ export function createCrowd(network, geometry) {
           }
         } else {
           const angle = ((bits & 65535) * tau) / 65536
-          const radius = (s.kind === 4 ? 11 : 5) + ((bits >>> 16) & 255) * (s.kind === 4 ? 0.07 : 0.025)
+          const radius = late
+            ? 9 + ((bits >>> 16) & 255) * 0.085
+            : (s.kind === 4 ? 11 : 5) + ((bits >>> 16) & 255) * (s.kind === 4 ? 0.07 : 0.025)
           x += Math.cos(angle) * radius * scale
           y += Math.sin(angle) * radius * scale
           dy = s.kind === 4 ? (1.6 + 0.85 * Math.sin(now * 3.1 + angle)) * scale : scale
@@ -523,7 +564,7 @@ export function createCrowd(network, geometry) {
     ctx.save()
     ctx.lineCap = 'round'
     ctx.globalCompositeOperation = 'source-over'
-    for (const i of [2, 3, 0, 1, 4]) paint(ctx, layers[i], i, scale)
+    for (const i of [2, 3, 0, 1, 5, 6, 4]) paint(ctx, layers[i], i, scale)
     ctx.restore()
   }
 

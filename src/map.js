@@ -1,5 +1,6 @@
 import './map.css'
 import { solarLight } from './sky-daylight.js'
+import { incidentLayer, nearestLink, linkView } from './incident-layer.js'
 import { createCrowd } from './crowd.js'
 import { cameras, viewpoint, travel, shortest } from './cameras.js'
 import { point, clamp, along, makeNetwork } from './map-geo'
@@ -226,9 +227,13 @@ function vehicle(ctx, xy, q, bus, active, color) {
   ctx.restore()
 }
 
-export async function createMap(container, network, { onStation, onRider, onPick, onCamera } = {}) {
+export async function createMap(container, network, { onStation, onRider, onPick, onCamera, onLink } = {}) {
   const geometry = makeNetwork(network)
   const { stops } = geometry
+  let block = null,
+    focus = null,
+    selecting = false,
+    hover = null
   let panorama = false,
     drift = false,
     shot = 0,
@@ -251,7 +256,21 @@ export async function createMap(container, network, { onStation, onRider, onPick
     } else flight = { duration: seconds, time: 0, path: travel(view, next, seconds) }
     dirty = true
   }
+  function focusLink(a, b, instant = false) {
+    if (!geometry.edges.some((e) => !e.gap && e.key === geometry.key(a, b))) return false
+    story = follow = home = false
+    panorama = true
+    stationId = rider = riderId = userRider = null
+    drift = motionOk
+    root.classList.add('panorama')
+    focus = null
+    resize()
+    fly(linkView(geometry, height, screen, a, b), 1.95, instant)
+    focus = { a, b, angle: target.angle, elapsed: 0 }
+    return true
+  }
   function showCity(n = 0, instant = false) {
+    focus = null
     story = false
     panorama = true
     stationId = rider = riderId = userRider = null
@@ -265,6 +284,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
   function zone() {
     if (!panorama) return
     follow = false
+    focus = null
     story = panorama = drift = false
     userRider = riderId = rider = null
     root.classList.remove('panorama')
@@ -363,7 +383,12 @@ export async function createMap(container, network, { onStation, onRider, onPick
       el.height = h * screen.dpr
       c.setTransform(screen.dpr, 0, 0, screen.dpr, 0, 0)
     }
-    if (home) {
+    if (focus && !flight) {
+      const next = linkView(geometry, height, screen, focus.a, focus.b)
+      focus.angle = next.angle
+      target = { ...next }
+      view = { ...next }
+    } else if (home) {
       view = initial(screen)
       target = { ...view }
     }
@@ -408,7 +433,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
         userRider?.affected ||
         (!story && ['closure', 'elevator'].includes(scenario.type))
       )
-    const marker = incident ? hub() : null
+    const marker = incident && !block ? hub() : null
     const corridors = new Set()
     const itinerary = rider?.[phase] || rider?.before || []
     for (const leg of itinerary)
@@ -417,7 +442,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
     const main = new Path2D(),
       dim = new Path2D()
     for (const edge of geometry.edges) {
-      if (edge.gap) continue
+      if (edge.gap || (block?.key === edge.key && block.closed(time))) continue
       const line = dotsAt(edge.path, project)
       if (!rider || corridors.has(edge.key)) main.addPath(line)
       else dim.addPath(line)
@@ -428,10 +453,11 @@ export async function createMap(container, network, { onStation, onRider, onPick
       ctx.globalAlpha = 1
     }
     if (panorama && !rider) {
-      ctx.globalAlpha = clamp(0.23 + (view.span - 3) * 0.055, 0.23, 0.86)
-      route(ctx, main, '#3dd6e6', 0.94)
+      ctx.globalAlpha = selecting ? 1 : clamp(0.23 + (view.span - 3) * 0.055, 0.23, 0.86)
+      route(ctx, main, '#3dd6e6', selecting ? 3.25 : 0.94)
       ctx.globalAlpha = 1
     } else route(ctx, main, aqua, (rider ? 3 : 2.55) * scale)
+    if (selecting && hover) route(ctx, dotsAt(geometry.path(hover.a, hover.b), project), amber, 5)
     const busPath = geometry.path('24TH', 'DALY', 'bus')
     const isRepaired = phase === 'after'
     const busColor =
@@ -455,7 +481,8 @@ export async function createMap(container, network, { onStation, onRider, onPick
         const hold = incident && phase === 'after' && plan?.holds?.find((o) => o.at === s.id && o.minutes > 0)
         const affected = s.id === marker && phase !== 'normal'
         const endpoint = rider && [rider.to, rider.from].includes(s.id)
-        const active = selected || hold || affected || endpoint
+        const boundary = !risk && block?.endpoint(s.id)
+        const active = selected || hold || affected || endpoint || boundary
         const value = risk?.get(s.id)?.[metric]
         const color = risk
           ? value == null
@@ -465,13 +492,17 @@ export async function createMap(container, network, { onStation, onRider, onPick
               : metric === 'before'
                 ? red
                 : amber
-          : affected && isAlert()
-            ? red
-            : active
-              ? aqua
-              : geometry.bridge.includes(s.id)
-                ? busColor
-                : ice
+          : boundary
+            ? block.closed(time)
+              ? red
+              : aqua
+            : affected && isAlert()
+              ? red
+              : active
+                ? aqua
+                : geometry.bridge.includes(s.id)
+                  ? busColor
+                  : ice
         const outside =
           !Number.isFinite(x + y) ||
           x < 1 ||
@@ -489,9 +520,14 @@ export async function createMap(container, network, { onStation, onRider, onPick
           color,
           hold,
           affected,
+          boundary,
           selected,
           outside,
-          rank: risk ? -(value ?? -1) : (selected ? -110 : affected ? -105 : active ? -98 : 0) + s.priority,
+          rank: risk
+            ? -(value ?? -1)
+            : boundary
+              ? -170
+              : (selected ? -110 : affected ? -105 : active ? -98 : 0) + s.priority,
         }
       })
       .filter((s) => !s.outside)
@@ -508,6 +544,20 @@ export async function createMap(container, network, { onStation, onRider, onPick
     }
     const placed = [],
       pinBoxes = []
+    let corridor
+    if (block && panorama) {
+      const [a, b] = pins.filter((p) => p.boundary)
+      if (a && b) {
+        corridor = [
+          Math.min(a.x, b.x) - 110,
+          Math.min(a.y, b.y) - 10,
+          Math.max(a.x, b.x) + 110,
+          Math.max(a.y, b.y) + 63,
+        ]
+      }
+      if (w >= 760) placed.push([w - 325, h - 385, w, h - 80], [0, 65, 300, 225])
+      else placed.push([0, 0, w, 185], [0, h * 0.54, w, h])
+    }
     if (routeStops) {
       if (w >= 760) placed.push([0, 0, w >= 1060 ? 360 : w >= 920 ? 284 : 230, 380])
       else placed.push([0, 0, w, 174])
@@ -534,8 +584,9 @@ export async function createMap(container, network, { onStation, onRider, onPick
       circle(ctx, x, y, active ? r * 0.53 : r * 0.41, active ? color : '#f7fffe')
       button.style.transform = 'translate(' + x + 'px,' + y + 'px)'
       button.style.zIndex = active ? '2' : ''
-      const status =
-        plan?.times && s.affected
+      const status = s.boundary
+        ? block.status(id, time)
+        : plan?.times && s.affected
           ? plan.times.missedTrain
             ? 'Missed train'
             : 'Missed bus'
@@ -564,6 +615,10 @@ export async function createMap(container, network, { onStation, onRider, onPick
         label.hidden = true
         continue
       }
+      if (corridor && !active && hits(corridor, [x - width / 2, y - 34, x + width / 2, y + 34])) {
+        label.hidden = true
+        continue
+      }
       if (panorama && !active && view.span < 12) {
         const wide = w > 760
         const d = wide ? 32 : 20
@@ -577,9 +632,11 @@ export async function createMap(container, network, { onStation, onRider, onPick
         continue
       }
       let side = null
-      for (const dir of leftSide.includes(id)
-        ? ['left', 'right', 'above', 'below']
-        : ['right', 'left', 'above', 'below']) {
+      for (const dir of s.boundary
+        ? ['above', 'below', 'left', 'right']
+        : leftSide.includes(id)
+          ? ['left', 'right', 'above', 'below']
+          : ['right', 'left', 'above', 'below']) {
         const l = x + (dir === 'right' ? 16 : dir === 'left' ? -16 - width : -width / 2)
         const t = y + (dir === 'above' ? -16 - hh : dir === 'below' ? 16 : -hh / 2)
         const rect = [l, t, l + width, t + hh]
@@ -591,7 +648,8 @@ export async function createMap(container, network, { onStation, onRider, onPick
           placed.some((p) => hits(rect, p))
         )
           continue
-        if (pins.some((p) => p.id !== id && hits(rect, [p.x - 4, p.y - 4, p.x + 4, p.y + 4]))) continue
+        if (!s.boundary && pins.some((p) => p.id !== id && hits(rect, [p.x - 4, p.y - 4, p.x + 4, p.y + 4])))
+          continue
         side = dir
         placed.push(rect)
         break
@@ -603,7 +661,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const d of routeStops ? [] : district) {
-      if ((panorama && view.span < 10) || view.span < d.lo || view.span > d.hi) continue
+      if ((panorama && (view.span < 10 || block)) || view.span < d.lo || view.span > d.hi) continue
       const [x, y] = project(d.p)
       if (!Number.isFinite(x + y)) continue
       const big = d.name === 'SAN FRANCISCO'
@@ -657,7 +715,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
     }
     live.globalCompositeOperation = 'source-over'
     for (const pin of pins) {
-      if (!pin.active) continue
+      if (!pin.active || pin.boundary) continue
       const t = (now * 0.56) % 1
       const { x, y, color } = pin
       live.globalAlpha = 0.2
@@ -672,22 +730,25 @@ export async function createMap(container, network, { onStation, onRider, onPick
       live.restore()
     } else crowd?.sample(time)
     vehicleHits = []
+    const event = block?.draw(live, project, time, now, screen, consist, vehicleHits)
     for (const trip of trips) {
+      if (event?.hidden.has(trip.id)) continue
       const position = geometry.onTrip(trip, time)
       if (!position) continue
       const xy = project(position.p)
       const [x, y] = xy
       if (!Number.isFinite(x + y) || x < 0 || y < 0 || x > w || y > h) continue
       const bus = trip.mode === 'bus',
-        active = pinned.has(trip.id) || trip.shuttle
+        late = event?.late.has(trip.id),
+        active = pinned.has(trip.id) || trip.shuttle || late
       const target = (story || !panorama) && trip.id === '2096728' && isAlert() && scenario.type === 'delay'
-      const color = target ? red : bus ? amber : aqua
+      const color = target ? red : bus || late ? amber : aqua
       live.globalAlpha = active ? 1 : 0.86
-      if (active) shine(x, y, 18, bus ? 0 : target ? 2 : 3)
+      if (active) shine(x, y, 18, bus || late ? 0 : target ? 2 : 3)
       const q = project(position.q)
       if (!Number.isFinite(q[0] + q[1])) continue
       if (view.span < 8 || panorama) {
-        live.globalAlpha = panorama ? 0.75 : 1
+        live.globalAlpha = panorama && !late ? 0.75 : 1
         consist(live, xy, q, bus, active, color, clamp(4.5 / view.span, 0.32, 1.8))
       } else vehicle(live, xy, q, bus, active, color)
       vehicleHits.push({ trip, x, y })
@@ -721,6 +782,10 @@ export async function createMap(container, network, { onStation, onRider, onPick
       view = flight.path(flight.time)
       if (flight.time >= flight.duration) flight = null
       dirty = true
+    } else if (drift && panorama && !paused && focus) {
+      focus.elapsed += elapsed
+      target.angle = view.angle = focus.angle + Math.sin(focus.elapsed * 0.1) * 0.092
+      dirty = true
     } else if (drift && panorama && !paused && cameras[shot].pace) {
       target.angle += cameras[shot].pace * elapsed
       view.angle = target.angle
@@ -753,6 +818,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
 
   const pointers = new Map()
   const custom = () => {
+    focus = null
     if (drift || flight) {
       flight = null
       drift = false
@@ -786,6 +852,17 @@ export async function createMap(container, network, { onStation, onRider, onPick
   }
   const pinch = () =>
     Math.hypot(...[0, 1].map((i) => [...pointers.values()][0][i] - [...pointers.values()][1][i]))
+  const pickLink = (x, y) => nearestLink(geometry, project, x, y)
+  const linkAt = (ev) => {
+    const rect = root.getBoundingClientRect()
+    return pickLink(ev.clientX - rect.left, ev.clientY - rect.top)
+  }
+  function selectLinks(value) {
+    selecting = value
+    hover = null
+    root.style.cursor = value ? 'crosshair' : ''
+    dirty = true
+  }
   let dragDistance = 0
   root.addEventListener('pointerdown', (ev) => {
     dragDistance = 0
@@ -796,7 +873,16 @@ export async function createMap(container, network, { onStation, onRider, onPick
   })
   root.addEventListener('pointermove', (ev) => {
     const a = pointers.get(ev.pointerId)
-    if (!a) return
+    if (!a) {
+      if (selecting && panorama && !risk && !story) {
+        const link = linkAt(ev)
+        if (hover?.a !== link?.a || hover?.b !== link?.b) {
+          hover = link
+          dirty = true
+        }
+      }
+      return
+    }
     const dist = pointers.size === 2 ? pinch() : 0
     const dx = ev.clientX - a[0],
       dy = ev.clientY - a[1]
@@ -827,6 +913,33 @@ export async function createMap(container, network, { onStation, onRider, onPick
     },
     { passive: false },
   )
+  root.addEventListener('pointerleave', () => {
+    if (hover) {
+      hover = null
+      dirty = true
+    }
+  })
+  root.addEventListener(
+    'click',
+    (ev) => {
+      if (
+        !selecting ||
+        !panorama ||
+        story ||
+        risk ||
+        !onLink ||
+        dragDistance > 5 ||
+        !ev.detail ||
+        ev.target.closest('a')
+      )
+        return
+      const link = linkAt(ev)
+      if (!link) return
+      ev.stopImmediatePropagation()
+      onLink(link.a, link.b)
+    },
+    true,
+  )
   root.addEventListener('click', (ev) => {
     if (story || risk || ev.target !== root || dragDistance > 5) return
     const rect = root.getBoundingClientRect()
@@ -839,8 +952,15 @@ export async function createMap(container, network, { onStation, onRider, onPick
       (p) => Math.hypot(p.x - ev.clientX + rect.left, p.y - ev.clientY + rect.top) < 16,
     )
     if (found) {
-      const passenger = plan?.riders.find((r) => r[phase]?.some((leg) => leg.tripId === found.trip.id))
-      if (passenger) onRider?.(passenger.id)
+      const passenger = plan?.riders?.find((r) => r[phase]?.some((leg) => leg.tripId === found.trip.id))
+      if (passenger) {
+        onRider?.(passenger.id)
+        return
+      }
+    }
+    if (panorama && phase === 'normal' && !selecting && onLink) {
+      const link = linkAt(ev)
+      if (link) onLink(link.a, link.b)
     }
   })
   root.addEventListener('dblclick', (ev) => {
@@ -862,6 +982,9 @@ export async function createMap(container, network, { onStation, onRider, onPick
   frame = requestAnimationFrame(loop)
   return {
     showCity,
+    focusLink,
+    pickLink,
+    selectLinks,
     zone,
     scan(results, order) {
       risk = results
@@ -894,6 +1017,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
     },
     pauseCamera: (value) => (paused = value),
     fly: (next, duration, instant) => {
+      focus = null
       home = drift = follow = false
       stationId = rider = userRider = riderId = null
       fly({ ...next, angle: shortest(view.angle, next.angle) }, duration, instant)
@@ -908,7 +1032,10 @@ export async function createMap(container, network, { onStation, onRider, onPick
       fly({ x, z, span: 1.96, pitch: 1.12, angle: view.angle }, 1.2)
     },
     setPlan(next, config, stage = 'normal') {
-      if (plan !== next || phase !== stage) initCrowd().setPlan(next, config, stage)
+      if (!crowd || plan !== next || phase !== stage) {
+        initCrowd().setPlan(next, config, stage)
+        block = incidentLayer(next, stage, geometry, network)
+      }
       plan = next
       scenario = config || plan?.scenario || {}
       phase = stage
@@ -947,6 +1074,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
       dirty = true
     },
     focusRider(id, viewOptions = {}) {
+      focus = null
       stationId = null
       userRider = null
       riderId = id

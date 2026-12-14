@@ -44,7 +44,7 @@ async function run(mobile, test) {
 async function checkCity(page, mobile) {
   await text(page, '#impact h1', /riders in motion/)
   await text(page, '.cityCaption', /66,137 simulated journeys · 50 stations/)
-  await text(page, '#dock [data-do="shift"]', /Watch 42s replay/)
+  await text(page, '#dock [data-do="simulate"]', /Run simulation/)
   await page.waitForFunction(() => document.querySelector('#activeNow')?.textContent.includes(','))
   const [active, riding, walking, waiting] = await page.evaluate(() =>
     ['activeNow', 'onboard', 'street', 'platform'].map(id => Number(document.getElementById(id).textContent.replaceAll(',', '')))
@@ -94,7 +94,8 @@ async function checkCity(page, mobile) {
 }
 
 async function checkNightShift(page, slow = false) {
-  await click(page, 'dock', 'shift')
+  await click(page, 'dock', 'choose')
+  await click(page, 'dialog', 'shift')
   await text(page, '#impact h1', /Maya’s last train home/)
   assert.equal(await page.locator('.storyLine button').count(), 8)
   await click(page, 'time', 'chapter-3')
@@ -109,6 +110,108 @@ async function checkNightShift(page, slow = false) {
   await text(page, '#dock h2', /Recovery plan/)
   assert.deepEqual(await page.locator('.comparison strong').allTextContents(), ['29', '0'])
   console.log('Night shift · chapter jumps, final arrival and dispatch review')
+}
+
+async function checkAutomaticRuns(page) {
+  await click(page, 'dock', 'simulate')
+  const first = await page.locator('#dock .linkName').textContent()
+  const end = await page.locator('#seek').getAttribute('max')
+  await page.locator('#seek').press('End')
+  await page.waitForFunction(last => Number(document.querySelector('#seek').min) >= last-4, Number(end))
+  await click(page, 'right', 'sequence')
+  await click(page, 'nav', 'runList')
+  assert.equal(await page.locator('#dialog [data-do^="revisit-"]').count(), 2)
+  await click(page, 'dialog', 'revisit-1')
+  assert.equal(await page.locator('#dock .linkName').textContent(), first)
+  await click(page, 'nav', 'runProof')
+  await text(page, '.savedRail h2', /96 tests across 48 rail links/)
+  assert.equal(await page.locator('.taskEvent').count(), 10)
+  await page.locator('.savedRail [data-do^="verifiedRun-"]').first().click()
+  await click(page, 'nav', 'runProof')
+  await text(page, '.savedRail > p', /This case was tested/)
+  await click(page, 'dialog', 'close')
+  await click(page, 'nav', 'endRun')
+  await text(page, '#impact h1', /riders in motion/)
+  await click(page, 'dock', 'selectTrack')
+  await click(page, 'dock', 'browse')
+  assert.equal(await page.locator('#railEdge option').count(), 48)
+  await click(page, 'dialog', 'close')
+  await click(page, 'dock', 'unpick')
+  console.log('Auto · second incident, run log, saved Board checks, exact replay and 48 selectable tracks')
+}
+
+async function checkIncident(page, mobile) {
+  await click(page, 'dock', 'simulate')
+  await text(page, '#dock .linkName', /.+↔.+/)
+  await text(page, '#dock .eventInfo', /\d+ min closure/)
+  await text(page, '#holdCount', /\d+trains? (waiting|delayed)/)
+  await click(page, 'dock', 'impactReport')
+  await text(page, '.incidentReport > small:first-child', /[1-9][\d,]* riders affected/)
+  assert.equal(await page.locator('.incidentReport tr.chosen').count(), 1)
+  await click(page, 'dialog', 'close')
+
+  // A fixed late run lets us compare the three strategies and follow a rider past midnight.
+  await click(page, 'dock', 'tune')
+  await page.locator('#railEdge').selectOption('MONT-POWL')
+  await page.locator('#onset').fill('1431')
+  await page.locator('#duration').fill('45')
+  await page.locator('#fleet').fill('2')
+  await text(page, '#exposure', /230 scheduled rider crossings · 8 trains/)
+  await click(page, 'dialog', 'runBlock')
+  await text(page, '#stock', /^2$/)
+  for (const phase of ['before', 'rerouted', 'after']) {
+    await click(page, 'dock', 'strategy-' + phase)
+    assert.equal(await page.locator('#dock .strategy [aria-pressed="true"]').getAttribute('data-do'), 'strategy-' + phase)
+    assert(await page.locator(`#dock .lossPlot polyline.current.${phase}`).count())
+  }
+  await click(page, 'dock', 'impactReport')
+  await text(page, '.incidentReport', /2 buses · every 8 min · 15 riders/)
+  await click(page, 'dialog', 'close')
+  await click(page, 'dock', 'buses-more')
+  await text(page, '#stock', /^4$/)
+  await click(page, 'dock', 'impactReport')
+  await text(page, '.incidentReport', /10 trains held · 346 riders affected/)
+  await text(page, '.incidentReport', /4 buses · every 5 min · 15 riders/)
+  const totals = await page.locator('.incidentReport tbody tr').evaluateAll(rows =>
+    rows.map(row => Array.from(row.cells, cell => cell.textContent).slice(1)))
+  assert.deepEqual(totals, [['276', '68', '122 hr'], ['258', '47', '106 hr'], ['258', '47', '102 hr']])
+
+  await click(page, 'dialog', 'manifest')
+  await page.locator('#destination').selectOption('POWL')
+  assert.equal(await page.locator('#passengerList button').count(), 16)
+  await text(page, '#passengerList [data-do="trip-19235"]', /Rider 19235\s+· Shuttle/)
+  await click(page, 'dialog', 'trip-19235')
+  const url = new URL(await page.locator('#passLink').getAttribute('href'))
+  const config = { case: 'block', a: 'MONT', b: 'POWL', at: '1431', duration: '45', fleet: '4', transfer: '1' }
+  assert.equal(url.origin, base.origin)
+  assert.deepEqual(Object.fromEntries(url.searchParams), { ...config, pass: 'rider-19235' })
+  await checkQR(page, url.href)
+  const [pass] = await Promise.all([page.waitForEvent('popup'), page.locator('.codeBox').click()])
+  await text(pass, '.mp-name', /Rider 19235’s journey Track closure/)
+  await text(pass, '.mp-result', /36 min earlier/)
+  await text(pass, '.mp-end', /12:01 AM\+1.*Powell Street/s)
+  await text(pass, '.mp-previous summary', /12:37 AM/)
+  assert(await pass.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const replay = new URL(await pass.locator('#pass .openPass').getAttribute('href'))
+  assert.deepEqual(Object.fromEntries(replay.searchParams), config)
+  await pass.close()
+
+  await page.goto(replay.href)
+  await text(page, '#dock .eventInfo', /45 min closure/)
+  await text(page, '#stock', /^4$/)
+  await click(page, 'dock', 'impactReport')
+  await text(page, '.incidentReport', /10 trains held · 346 riders affected/)
+  const pack = unzipSync(await download(page, 'incidentZip', '.zip'))
+  assert.match(strFromU8(pack['incident.html']), /1,313 passenger minutes saved/)
+  const riders = strFromU8(pack['rider-itineraries.csv']).trimEnd().split('\r\n').slice(1)
+  assert.equal(riders.length, 346)
+  const rider = riders.find(row => row.startsWith('"rider-19235",'))
+  assert(rider.includes(url.href))
+  assert(rider.includes('"00:37 +1","00:01 +1","36"'))
+  assert.match(strFromU8(pack['driver-timetable.csv']), /"M-MONT-POWL-0-1436".*"00:01 \+1"/)
+  const calls = strFromU8(unzipSync(pack['replay.gtfs.zip'])['stop_times.txt'])
+  assert(calls.includes('M-MONT-POWL-0-1436,24:01:00,24:01:00,M-POWL,2,1,0'))
+  console.log(`${mobile ? 'Mobile' : 'Desktop'} · random incident, 3 responses, bus fleet, midnight pass, replay and ZIP`)
 }
 
 async function checkPersonalPass(page) {
@@ -325,7 +428,10 @@ async function checkOpening(page) {
 
 async function checkConnection(page, slow = false) {
   if(slow) await page.goto(new URL('?demo=slow', base).href)
-  else await click(page,'dock','connection')
+  else {
+    await click(page, 'dock', 'choose')
+    await click(page, 'dialog', 'connection')
+  }
   await text(page, '#impact h1', /29 stranded/)
   assert.equal(await page.locator('.destination i').count(),29)
   await text(page, '#dock [data-do="suggest-bus"]', slow ? /9 min/ : /6 min/)
@@ -372,8 +478,11 @@ async function desktop(page) {
   await page.goto(base.href)
   await checkCity(page, false)
   await checkConnection(page)
+  await checkAutomaticRuns(page)
+  await checkIncident(page, false)
   await checkOpening(page)
-  await click(page, 'nav', 'map')
+  await click(page, 'dock', 'choose')
+  await click(page, 'dialog', 'type-delay')
   await checkMap(page, false)
   await review(page, '29', '0')
   await text(page, '.actions', /express bus · 6 min.*Millbrae train · 1 min/s)
@@ -430,6 +539,7 @@ await run(true, async page => {
   await page.goto(base.href)
   await checkCity(page, true)
   await checkConnection(page)
+  await checkIncident(page, true)
   await checkConnection(page,true)
   await page.goto(base.href)
   await page.waitForFunction(() => document.querySelector('#activeNow')?.textContent.includes(','))

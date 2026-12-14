@@ -46,15 +46,21 @@ export function renderPass(network, plan, rider) {
     return `<div class="mp-time">${digits} <span>${period}</span>${nextDay(m) ? '<sup>+1</sup>' : ''}</div>`
   }
   const scenario = plan.scenario
-  const title = rider.affected === false ? 'Scheduled trip' : {
+  const scheduled = scenario.type === 'normal' || rider.affected === false
+  const title = scheduled ? 'Scheduled trip' : {
     delay: 'Last train delay',
+    block: 'Track closure',
     fleet: 'Bus shortage',
     closure: 'Station closure',
     elevator: 'Elevator outage',
   }[scenario.type]
-  const status = afterServed ? (beforeServed ? 'Connected' : 'Reconnected') : 'Incomplete'
+  const block = scenario.type === 'block' && !scheduled
+  const saved = block && beforeServed && afterServed ? before.at(-1).arrive - end : 0
+  const status = saved > 0 ? duration(saved) + ' earlier'
+    : afterServed ? (beforeServed ? 'Connected' : 'Reconnected') : 'Incomplete'
   const previousTitle = {
     delay: 'Without holds',
+    block: 'Delayed service',
     fleet: 'Before rescheduling',
     closure: 'Without shuttles',
     elevator: 'Without shuttles',
@@ -87,6 +93,9 @@ export function renderPass(network, plan, rider) {
   }).join('')
   const previous = before.map((leg) => `<li><b>${clock(leg.depart)}–${clock(leg.arrive)}</b>
     <div>${station(leg.from)} → ${station(leg.to)}</div></li>`).join('')
+  const incident = block
+    ? `<div class="mp-date">${station(scenario.a)} ↔ ${station(scenario.b)}<br>Closed ${clock(scenario.at)}–${clock(scenario.at + scenario.duration)}</div>`
+    : ''
   const missed = !beforeServed && scenario.type === 'delay' && before.length
     ? plan.holds.find((h) => h.at === before.at(-1).to) : null
   const missedTrip = missed ? plan.before.trips.find((t) => t.id === missed.tripId) : null
@@ -106,6 +115,7 @@ export function renderPass(network, plan, rider) {
         <div class="mp-result${afterServed ? '' : ' mp-incomplete'}">${status}</div>
       </div>
       <div class="mp-date">${date(start)} · Pacific time</div>
+      ${incident}
       ${events ? `<ol class="mp-list" aria-label="Revised itinerary">${events}
         <li class="mp-end">${time(end)}
           <div class="mp-call"><div class="mp-place">${station(after.at(-1).to)}</div>
@@ -113,8 +123,8 @@ export function renderPass(network, plan, rider) {
           </div>
         </li>
       </ol>` : `<div class="mp-empty">No route to ${station(rider.to)} after ${clock(rider.ready)}.</div>`}
-      ${rider.affected === false ? '' : `<details class="mp-previous">
-        <summary>${previousTitle} <span>${beforeServed ? 'Connected' : 'Stranded'}</span>${icon(ChevronDown, 16)}</summary>
+      ${scheduled ? '' : `<details class="mp-previous">
+        <summary>${previousTitle} <span>${beforeServed ? (block ? 'Arr. ' + clock(before.at(-1).arrive) : 'Connected') : 'Stranded'}</span>${icon(ChevronDown, 16)}</summary>
         ${previous ? '<ol>' + previous + '</ol>' : ''}
         ${why ? '<div class="mp-why">' + why + '</div>' : ''}
       </details>`}

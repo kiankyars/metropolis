@@ -1,0 +1,661 @@
+.liveTools {
+  background: var(--surface);
+  pointer-events: auto;
+  border: 1px solid #ffffff27;
+  box-shadow: 0 4px 24px #0002;
+  border-radius: var(--radius);
+  backdrop-filter: blur(22px);
+  font-size: 13px;
+}
+#app.running #mode {
+  left: calc(50% - 140px);
+}
+.railCam {
+  display: flex;
+  padding: 4px;
+  gap: 2px;
+}
+.railCam button,
+.sequence {
+  border-radius: 5px;
+  padding: 9px 11px;
+  color: #d4d7dd;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.railCam button:hover,
+.sequence:hover,
+.reportLine .back:hover {
+  background: #fff1;
+  color: #fff;
+}
+.sequence.activeTour {
+  color: var(--mint);
+}
+.stateLine,
+.incidentSub {
+  align-items: center;
+  display: flex;
+  font-size: 14px;
+  gap: 9px;
+  font-weight: 500;
+}
+.incidentSub {
+  color: #f2f2f4;
+  font-size: 13px;
+  font-weight: 440;
+}
+#signal {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bad);
+  box-shadow: 0 0 14px #ff745955;
+}
+#signal.clear {
+  background: var(--mint);
+}
+#app #holdCount span {
+  min-width: 0.6em;
+}
+#queueList {
+  margin-top: 15px;
+  line-height: 21px;
+  max-width: 290px;
+}
+#queueList > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+#queueList > div > span {
+  min-width: 90px;
+  max-width: 152px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#queueList > div > div {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: end;
+  gap: 2px;
+}
+#queueList i {
+  width: 5px;
+  height: 11px;
+  border-radius: 1px;
+  background: var(--bad);
+}
+#queueList b {
+  font: 12px var(--mono);
+  min-width: 2ch;
+  text-align: right;
+}
+.runDesk,
+.selectTrack {
+  width: 328px;
+  padding: 13px 15px;
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.selectTrack {
+  padding-bottom: 0;
+  width: 268px;
+}
+.selectTrack .bar,
+.runHead {
+  margin: 0;
+  gap: 2px;
+}
+.runHead .iconBtn {
+  height: 26px;
+}
+.linkName {
+  padding: 0;
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  gap: 6px;
+  text-align: left;
+  justify-content: start;
+  line-height: 1.2;
+}
+.linkName svg,
+.linkName span,
+.eventInfo,
+.chartTitle small {
+  color: var(--dim);
+}
+.linkName:hover,
+.linkName:hover svg {
+  color: var(--mint);
+}
+.eventInfo {
+  font-size: 12px;
+  margin: 1px 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+.strategy {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr;
+  padding: 3px;
+  background: #06070982;
+  border-radius: 6px;
+  gap: 2px;
+}
+.strategy button {
+  height: 30px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #c8cbd2;
+  font-weight: 500;
+}
+.strategy button:hover,
+.stepper button:hover {
+  background: #fff1;
+}
+.strategy button.current {
+  background: #393c41;
+  color: white;
+  box-shadow: 0 1px 3px #0002;
+}
+.budgetRow,
+.budgetRow > span,
+.stepper,
+.chartTitle,
+.reportLine,
+.inputLabel,
+.fullPlot small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.budgetRow {
+  padding: 10px 0 9px;
+  color: #e8e8ec;
+  font-size: 12px;
+}
+.budgetRow svg {
+  color: #c2c6ce;
+}
+.stepper {
+  border: 1px solid #ffffff24;
+  border-radius: 6px;
+  gap: 0;
+}
+.stepper button {
+  width: 30px;
+  height: 26px;
+  border-radius: 4px;
+}
+.stepper b,
+.chartTitle strong {
+  font: 13px var(--mono);
+  color: white;
+  text-align: center;
+  min-width: 26px;
+}
+.runGraph {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.chartTitle {
+  font-size: 12px;
+}
+.chartTitle small {
+  font-size: 11px;
+  margin-left: auto;
+}
+.plotFrame {
+  position: relative;
+  margin: 8px 0 3px;
+}
+.lossPlot {
+  height: 52px;
+  display: block;
+  width: 100%;
+  border-bottom: 1px solid #ffffff24;
+}
+.plotFrame i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid white;
+}
+.lossPlot polyline {
+  stroke: var(--series);
+  stroke-width: 1.25;
+  opacity: 0.58;
+  vector-effect: non-scaling-stroke;
+}
+.lossPlot .current {
+  stroke-width: 2.25;
+  opacity: 1;
+}
+.lossPlot .before,
+.incidentReport .before {
+  --series: #ff916f;
+}
+.lossPlot .rerouted,
+.incidentReport .rerouted {
+  --series: #e9c568;
+}
+.lossPlot .after,
+.incidentReport .after {
+  --series: #8ce4c3;
+}
+.reportLine {
+  margin: 0;
+  gap: 6px;
+}
+.reportBtn,
+.reportLine button {
+  height: 34px;
+  white-space: nowrap;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-weight: 510;
+  font-size: 12px;
+}
+.reportBtn {
+  background: var(--paper);
+  color: #18191c;
+  flex: 1;
+}
+.reportBtn:hover {
+  background: #ddd;
+}
+.runDesk .reportLine button.back {
+  color: #dedfe3;
+}
+.runConfig {
+  margin-top: 22px;
+  font-size: 13px;
+}
+.runConfig .select {
+  margin-bottom: 24px;
+}
+.inputLabel output {
+  color: var(--mint);
+  font: 13px var(--mono);
+}
+#exposure {
+  color: #c5c7ce;
+  font-size: 13px;
+  margin: 20px 0;
+}
+#dialog:has(.incidentReport),
+#dialog:has(.manifest) {
+  width: min(550px, calc(100% - 20px));
+}
+.incidentReport small {
+  font-size: 12px;
+  color: #b9bcc4;
+  line-height: 1.4;
+  display: block;
+}
+.incidentReport h2 {
+  margin: 20px 0 0;
+  font-size: 24px;
+  font-weight: 520;
+}
+.incidentReport p {
+  margin: 7px 0 14px;
+}
+.fullPlot {
+  margin-top: 22px;
+}
+.fullPlot .lossPlot {
+  height: 97px;
+}
+.fullPlot small {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.incidentReport table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+  margin: 9px 0;
+  font-variant-numeric: tabular-nums;
+}
+.incidentReport th,
+.incidentReport td {
+  padding: 7px 5px;
+  text-align: right;
+  border-bottom: 1px solid #fff1;
+}
+.incidentReport th {
+  color: var(--dim);
+  font-weight: 460;
+  font-size: 12px;
+}
+.incidentReport tr.chosen {
+  background: #ffffff09;
+}
+.incidentReport td:first-child,
+.incidentReport th:first-child {
+  text-align: left;
+}
+.incidentReport td i {
+  background: var(--series);
+  display: inline-block;
+  margin: 0 8px 2px 0;
+  width: 9px;
+  height: 3px;
+  border-radius: 2px;
+}
+.incidentReport .reportLine {
+  margin: 12px 0;
+}
+.incidentReport .reportLine button {
+  width: auto;
+  flex: 1;
+  height: 38px;
+}
+.manifest .select {
+  margin: 0;
+  max-width: 60%;
+  font-size: 12px;
+}
+.manifest .bar {
+  gap: 8px;
+}
+#passengerList {
+  overflow-y: auto;
+  max-height: 54dvh;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.lineCols {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 60px 72px;
+  text-align: right;
+  gap: 4px;
+  padding: 9px 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid #fff1;
+}
+div.lineCols {
+  position: sticky;
+  top: 0;
+  font-size: 11px;
+  color: var(--dim);
+  background: #191a1e;
+}
+.lineCols :first-child {
+  text-align: left;
+}
+.lineCols small {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+  color: #b3b6bd;
+}
+button.lineCols:hover {
+  background: #ffffff0f;
+}
+.lineCols strong {
+  color: var(--mint);
+  font-weight: 540;
+}
+@media (min-width: 760px) and (max-width: 990px) {
+  #app.running #mode {
+    left: calc(50% - 155px);
+  }
+  .runDesk {
+    width: 306px;
+    padding: 11px;
+  }
+  .railCam button {
+    font-size: 11px;
+    padding: 8px 7px;
+  }
+  .urban:not(.running) #mode {
+    left: 42%;
+  }
+}
+@media (max-height: 650px) and (min-width: 760px) {
+  .runDesk {
+    padding: 10px 12px;
+  }
+  .runDesk .lossPlot {
+    height: 34px;
+  }
+  #queueList {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 759px) {
+  #app.running #mode {
+    display: none;
+  }
+  #app.running #dock {
+    bottom: 60px;
+    left: 8px;
+    right: 8px;
+  }
+  .runDesk {
+    width: 100%;
+    max-width: 390px;
+    padding: 9px 12px;
+  }
+  .runHead .iconBtn {
+    height: 20px;
+    width: 26px;
+  }
+  .linkName {
+    font-size: 14px;
+  }
+  .eventInfo {
+    font-size: 11px;
+    margin: 2px 0 7px;
+  }
+  .strategy button {
+    height: 26px;
+  }
+  .stepper button {
+    height: 24px;
+  }
+  .budgetRow {
+    padding: 6px 0;
+  }
+  .runGraph {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0 9px;
+  }
+  .plotFrame {
+    flex: 1;
+    margin: 0;
+  }
+  .lossPlot {
+    height: 32px;
+  }
+  .chartTitle small {
+    display: none;
+  }
+  .reportLine button {
+    font-size: 11px;
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .sequence {
+    padding: 8px 5px;
+    gap: 4px;
+    font-size: 10px;
+  }
+  #queueList {
+    font-size: 11px;
+    margin-top: 6px;
+    line-height: 17px;
+  }
+  .stateLine,
+  .incidentSub {
+    font-size: 12px;
+  }
+  #app.running .metro-map {
+    --map-attribution-bottom: 288px;
+  }
+  .lineCols {
+    font-size: 12px;
+    grid-template-columns: 1fr 42px 54px;
+  }
+  .incidentReport th,
+  .incidentReport td {
+    font-size: 11px;
+    padding: 6px 3px;
+  }
+  .incidentReport .reportLine button {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  .incidentReport .reportLine button svg {
+    display: none;
+  }
+  .incidentReport h2 {
+    font-size: 20px;
+  }
+}
+@media (max-height: 650px) and (max-width: 759px) {
+  .runGraph,
+  #queueList {
+    display: none;
+  }
+}
+
+.compareLabel {
+  font-size: 11px;
+  color: #c0c2c8;
+  letter-spacing: 0.01em;
+  margin-bottom: 5px;
+}
+.runDesk .eventInfo {
+  margin-bottom: 10px;
+}
+.strategy button {
+  height: 48px;
+  flex-direction: column;
+  gap: 2px;
+}
+.strategy button strong {
+  font: 12px var(--mono);
+  color: var(--graphColor);
+}
+.strategy [data-do='strategy-before'] {
+  --graphColor: #ff9c7f;
+}
+.strategy [data-do='strategy-rerouted'] {
+  --graphColor: #e9c568;
+}
+.strategy [data-do='strategy-after'] {
+  --graphColor: #8ce4c3;
+}
+#runOutcome {
+  font-size: 12px;
+  margin-top: 9px;
+  color: #f4f6f9;
+}
+#dialog:has(.savedRail) {
+  width: min(538px, calc(100% - 20px));
+}
+.taskRecord {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.taskRecord > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 540;
+}
+.taskRecord > summary span,
+.savedRail .listLink span {
+  float: right;
+  font-size: 12px;
+  color: var(--mint);
+  margin-left: auto;
+}
+.taskRecord:nth-of-type(3) > summary span {
+  color: #e8c07e;
+}
+.savedRail h3,
+.runChecks p {
+  margin: 12px 0;
+}
+.taskRecord code {
+  font-size: 10px;
+  color: var(--dim);
+  word-break: break-all;
+  display: block;
+  margin: 12px 0 0;
+}
+.taskEvent {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 1.4fr;
+  gap: 7px;
+  color: #e6e6e8;
+  font: 11px/1.9 var(--mono);
+}
+.evidenceLinks {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+.lineCols {
+  grid-template-columns: minmax(0, 1fr) 76px 76px;
+}
+@media (max-width: 759px) {
+  .runDesk .eventInfo {
+    margin-bottom: 6px;
+  }
+  .strategy button {
+    height: 38px;
+    font-size: 11px;
+  }
+  .strategy button strong {
+    font-size: 11px;
+  }
+  .lineCols {
+    grid-template-columns: 1fr 60px 60px;
+    font-size: 11px;
+  }
+  .taskEvent {
+    font-size: 10px;
+  }
+  #queueList {
+    display: none;
+  }
+  #runOutcome {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+  #app.running .metro-map {
+    --map-attribution-bottom: 314px;
+  }
+}
+@media (max-height: 730px) and (max-width: 759px) {
+  .compareLabel {
+    margin-bottom: 3px;
+  }
+  #app.running .runGraph {
+    display: none;
+  }
+  #app.running .metro-map {
+    --map-attribution-bottom: 265px;
+  }
+}

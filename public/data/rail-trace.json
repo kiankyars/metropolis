@@ -1,0 +1,138 @@
+{
+  "receiptSha256": "04151baa8410452dfb885d7704b129d22ae30bbc57a13610aecd47a915acef3f",
+  "channel": "metropolis/dispatch",
+  "tasks": [
+    {
+      "id": "msg_de38a6ed-380e-4262-b04d-f226770e16ff_1",
+      "label": "Acceptance rules",
+      "text": "Design acceptance checks for the Metropolis rail blockage simulation and four stress scenarios for all links.",
+      "state": "completed",
+      "createdAt": "2026-12-14T00:53:52.134Z",
+      "needs": [],
+      "events": [
+        {
+          "type": "task.created",
+          "at": "2026-12-14T00:53:52.134Z"
+        },
+        {
+          "type": "task.claimed",
+          "at": "2026-12-14T00:53:52.797Z",
+          "actor": "factory-droid",
+          "epoch": 1
+        },
+        {
+          "type": "task.completed",
+          "at": "2026-12-14T00:54:02.083Z",
+          "actor": "factory-droid",
+          "epoch": 1
+        }
+      ],
+      "result": {
+        "policy": {
+          "releaseGap": 2,
+          "unchangedUpstream": true,
+          "response": 5,
+          "turnaround": 3,
+          "minHeadway": 5,
+          "limitFleet": true,
+          "preserveBoardings": true,
+          "maxArrivalRegression": 0,
+          "stress": [
+            {
+              "at": 503,
+              "duration": 90,
+              "fleet": 0
+            },
+            {
+              "at": 779,
+              "duration": 10,
+              "fleet": 24
+            },
+            {
+              "at": 1259,
+              "duration": 47,
+              "fleet": 2
+            },
+            {
+              "at": 1439,
+              "duration": 61,
+              "fleet": 4
+            }
+          ]
+        },
+        "factory": {
+          "sessionId": "e88db66e-4dc4-4f84-b3dc-b69b012b3522",
+          "method": "droid exec",
+          "model": "claude-opus-5-5",
+          "durationMs": 6034
+        }
+      }
+    },
+    {
+      "id": "msg_8e81fb1d-002c-4b27-9a27-1f060332c1d2_1",
+      "label": "Rail replay",
+      "text": "Replay every rail link during peak service and with the proposed stress cases. Independently check all outcomes.",
+      "state": "completed",
+      "createdAt": "2026-12-14T00:53:52.135Z",
+      "needs": [
+        "msg_de38a6ed-380e-4262-b04d-f226770e16ff_1"
+      ],
+      "events": [
+        {
+          "type": "task.created",
+          "at": "2026-12-14T00:53:52.135Z"
+        },
+        {
+          "type": "task.ready",
+          "at": "2026-12-14T00:54:02.083Z"
+        },
+        {
+          "type": "task.claimed",
+          "at": "2026-12-14T00:54:07.783Z",
+          "actor": "vercel-sandbox",
+          "epoch": 1
+        },
+        {
+          "type": "task.completed",
+          "at": "2026-12-14T00:54:20.987Z",
+          "actor": "vercel-sandbox",
+          "epoch": 1
+        }
+      ],
+      "result": {
+        "sandbox": {
+          "id": "sbx_99oW5PQaGdNBhjkf3hvyNJGmHY0x",
+          "commandId": "cmd_74763a9c0ee14adea09b74289b40",
+          "exitCode": 0
+        },
+        "outcome": "Verified 96 incidents on 48 links · SHA-256 ae473042b28427709d7137163d7805c5f0046a0098a962a976a872ba8b7ba8f6"
+      }
+    },
+    {
+      "id": "msg_3a8fda35-c818-4fad-8655-9e062310996a_1",
+      "label": "Dispatcher review",
+      "text": "Review modeled assumptions and limitations before operational use. Simulation only.",
+      "state": "blocked",
+      "createdAt": "2026-12-14T00:53:52.136Z",
+      "needs": [
+        "msg_8e81fb1d-002c-4b27-9a27-1f060332c1d2_1"
+      ],
+      "events": [
+        {
+          "type": "task.created",
+          "at": "2026-12-14T00:53:52.136Z"
+        },
+        {
+          "type": "task.ready",
+          "at": "2026-12-14T00:54:20.987Z"
+        },
+        {
+          "type": "task.blocked",
+          "at": "2026-12-14T00:54:21.179Z",
+          "kind": "awaiting_approval"
+        }
+      ],
+      "reason": "Dispatcher review remains open for crew availability, capacity and transfer feasibility. Simulation only."
+    }
+  ]
+}
