@@ -338,6 +338,23 @@ export function createCrowd(network, geometry) {
     }
   }
 
+  // Add each rider once at the first active minute and remove them on arrival.
+  function activity(start, end) {
+    if (!people) setPlan()
+    const levels = new Int32Array(end - start + 1)
+    for (const g of people.groups) {
+      for (let id = g.first; id < g.first + g.count; id++) {
+        const enter = Math.floor(g.start - walkMinutes(random[id])) + 1
+        const exit = Math.ceil(g.served ? g.end + walkMinutes(hash(random[id])) : g.until)
+        if (exit <= start || enter > end) continue
+        levels[Math.max(0, enter - start)]++
+        if (exit <= end) levels[exit - start]--
+      }
+    }
+    for (let i = 1; i < levels.length; i++) levels[i] += levels[i - 1]
+    return levels
+  }
+
   function getPerson(key) {
     if (!people) setPlan()
     return people.person(riderNumber(key))
@@ -513,6 +530,7 @@ export function createCrowd(network, geometry) {
   return {
     setPlan,
     draw,
+    activity,
     getStats: () => stats,
     sample: (time) => draw(null, time),
     getPerson,

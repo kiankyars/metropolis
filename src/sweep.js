@@ -14,7 +14,7 @@ export function startSweep({ network, map, $, btn, iconBtn, svg, put, nice, esc,
     'impact',
     `<div class="eyebrow city">${svg(Radar, 15)} Network stress test</div>
     <h1>Station closures</h1>
-    <p>Close one station at a time. Find alternate routes, schedule shuttles and count who still needs a ride.</p>
+    <p id="closureImpact"></p>
     <div class="sweepKey"><i></i><span id="rankKey"></span></div>`,
   )
   put(
@@ -44,7 +44,11 @@ export function startSweep({ network, map, $, btn, iconBtn, svg, put, nice, esc,
     const ranked = [...results.values()].sort(
       (a, b) => b[order] - a[order] || b.before - a.before || a.id.localeCompare(b.id),
     )
-    const max = ranked[0]?.[order] || 1
+    const worst = ranked[0]
+    const max = worst?.[order] || 1
+    $('closureImpact').textContent = worst
+      ? `Closing ${stop(worst.id)} strands ${nice(worst.before)} riders. Shuttles cut that to ${nice(worst.after)}.`
+      : ''
     const withBus = order === 'after'
     for (const el of document.querySelectorAll('.sweepHead .switch button')) {
       const selected = el.dataset.do === 'rank-' + order

@@ -103,7 +103,7 @@ function assumptions(network, plan) {
   ].filter(line => typeof line === 'string').join('\n') + '\n'
 }
 
-function dispatch(plan, names, changes, receipt) {
+function dispatch(plan, names, changes, receipt, passes) {
   const { scenario, before, after } = plan
   const title = {
     delay: 'Protect the final Millbrae connection',
@@ -128,6 +128,7 @@ function dispatch(plan, names, changes, receipt) {
     '<h1>' + html(title) + '</h1><p>' + html(incident) + ' Allow ' + scenario.transfer + ' min per transfer.</p>',
     '<h2>Modeled impact</h2><p><strong>' + pretty(before.stranded) + ' → ' + pretty(after.stranded) + ' stranded</strong> among ' + pretty(after.total) + ' modeled riders. ' + html(explain) + '</p>',
     '<p>' + html(plan.scope) + '.</p>',
+    ...(passes ? ['<p><a href="rider-passes.html">Print ' + pretty(after.total) + ' individual rider passes</a> · Scan each code to compare the original and revised journeys.</p>'] : []),
     '<h2>Proposed changes</h2><ol>' + plan.actions.map(a => '<li><b>' + html(a.title) + '</b> &nbsp; ' + html(a.detail) + '</li>').join('') + '</ol>',
     '<h2>Driver timetable</h2><p>Pacific time · +1 means the following day. <a href="driver-timetable.csv">All ' + pretty(changes.length) + ' changed calls</a></p>',
     '<section><table><thead><tr><th>Action</th><th>Trip</th><th>Station</th><th>Original</th><th>Revised</th></tr></thead><tbody>' + calls + '</tbody></table></section>',
@@ -159,8 +160,10 @@ export async function exportPack(network, scenario, plan, evidence = null) {
   const names = new Map(network.stations.map(s => [s.id, s.name]))
   const { changes, csv } = timetable(network, plan, names)
   const receipt = await verifiedReceipt(evidence, plan, network, feed)
+  const passes = plan.scenario.type === 'delay' ? (await import('./passes.js')).renderPasses(network, plan) : null
   return zipSync({
-    'dispatch.html': strToU8(dispatch(plan, names, changes, receipt)),
+    'dispatch.html': strToU8(dispatch(plan, names, changes, receipt, passes)),
+    ...(passes ? { 'rider-passes.html': strToU8(passes) } : {}),
     ...(receipt ? { 'verification.json': strToU8(JSON.stringify(receipt, null, 2) + '\n') } : {}),
     'driver-timetable.csv': strToU8(csv),
     'rider-itineraries.csv': strToU8(riderSheet(plan, names)),

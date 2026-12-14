@@ -18,3 +18,24 @@ export function personForPass(network, plan, id) {
   }
   return cached.person(n)
 }
+
+export function passengers(network, plan) {
+  const { transfer, seed } = plan.scenario
+  const index = createRiderIndex(network, transfer, seed)
+  index.bind(plan)
+  const riders = []
+  for (const g of index.groups) {
+    if (!g.change) continue
+    for (let i = g.first; i < g.first + g.count; i++) riders.push(index.person(i))
+  }
+  if (riders.length !== plan.after.total || riders.some((r) => !r.afterServed))
+    throw new Error('Printed itineraries do not match the complete journeys')
+  // Only give the featured rider's link to the crowd member who shares both itineraries.
+  const featured = plan.riders[0]
+  const first = riders.findIndex((r) => r.after === featured.after && r.before === featured.before)
+  if (first !== -1) {
+    const [person] = riders.splice(first, 1)
+    riders.unshift({ ...person, name: featured.name, pass: 0 })
+  }
+  return riders
+}

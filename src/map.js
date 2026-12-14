@@ -1,4 +1,5 @@
 import './map.css'
+import { solarLight } from './sky-daylight.js'
 import { createCrowd } from './crowd.js'
 import { cameras, viewpoint, travel, shortest } from './cameras.js'
 import { point, clamp, along, makeNetwork } from './map-geo'
@@ -338,8 +339,17 @@ export async function createMap(container, network, { onStation, onRider, onPick
     pins = [],
     vehicleHits = []
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const isAlert = () => phase === 'before'
-  const hub = () => (['closure', 'elevator'].includes(scenario.type) ? scenario.station : '24TH')
+  const isAlert = () => phase === 'before' || plan?.times?.missedBus || plan?.times?.missedTrain
+  const hub = () =>
+    plan?.times
+      ? plan.times.missedTrain
+        ? 'DALY'
+        : plan.times.missedBus
+          ? '24TH'
+          : null
+      : ['closure', 'elevator'].includes(scenario.type)
+        ? scenario.station
+        : '24TH'
 
   function resize() {
     const w = Math.max(root.clientWidth, 1),
@@ -386,9 +396,10 @@ export async function createMap(container, network, { onStation, onRider, onPick
 
   function redraw() {
     const { w, h, available } = screen
-    city.render(view, screen)
+    city.render(view, screen, time)
     ctx.clearRect(0, 0, w, h)
     const scale = clamp(11 / view.span, 0.52, 1.26)
+    const routeStops = plan?.times ? new Set(plan.riders[0].after.flatMap((leg) => leg.stops)) : null
     const incident =
       !risk &&
       !!(
@@ -412,7 +423,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
       else dim.addPath(line)
     }
     if (rider) {
-      ctx.globalAlpha = 0.42
+      ctx.globalAlpha = routeStops ? 0.095 : 0.42
       route(ctx, dim, blue, 1.6)
       ctx.globalAlpha = 1
     }
@@ -423,7 +434,10 @@ export async function createMap(container, network, { onStation, onRider, onPick
     } else route(ctx, main, aqua, (rider ? 3 : 2.55) * scale)
     const busPath = geometry.path('24TH', 'DALY', 'bus')
     const isRepaired = phase === 'after'
-    const busColor = isRepaired && (scenario.type === 'delay' || scenario.type === 'fleet') ? aqua : amber
+    const busColor =
+      isRepaired && !plan?.times?.missedBus && (scenario.type === 'delay' || scenario.type === 'fleet')
+        ? aqua
+        : amber
     if (panorama && !rider) ctx.globalAlpha = 0.54
     route(ctx, dotsAt(busPath, project), busColor, (panorama && !rider ? 1.15 : 2.9) * scale, true)
     ctx.globalAlpha = 1
@@ -464,6 +478,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
           x > w - 1 ||
           y < 1 ||
           y > h - 1 ||
+          (routeStops && !routeStops.has(s.id) && !['24TH', 'DALY', 'MLBR'].includes(s.id)) ||
           (panorama && (depth > view.span * 3.5 || y < h * 0.26 || y > h - 78))
         s.button.hidden = outside
         return {
@@ -493,7 +508,11 @@ export async function createMap(container, network, { onStation, onRider, onPick
     }
     const placed = [],
       pinBoxes = []
-    if (story || userRider) {
+    if (routeStops) {
+      if (w >= 760) placed.push([0, 0, w >= 1060 ? 360 : w >= 920 ? 284 : 230, 380])
+      else placed.push([0, 0, w, 174])
+    }
+    if (story || userRider || routeStops) {
       const location = track()
       if (location) {
         const [x, y] = project(location)
@@ -515,24 +534,31 @@ export async function createMap(container, network, { onStation, onRider, onPick
       circle(ctx, x, y, active ? r * 0.53 : r * 0.41, active ? color : '#f7fffe')
       button.style.transform = 'translate(' + x + 'px,' + y + 'px)'
       button.style.zIndex = active ? '2' : ''
-      const status = s.hold
-        ? 'Hold +' + s.hold.minutes + ' min'
-        : s.affected
-          ? scenario.type === 'delay'
-            ? scenario.delay
-              ? '+' + scenario.delay + ' min'
-              : 'On time'
-            : scenario.type === 'fleet'
-              ? 'Bus bridge'
-              : scenario.type === 'closure'
-                ? 'Station closed'
-                : 'Elevator out'
-          : ''
+      const status =
+        plan?.times && s.affected
+          ? plan.times.missedTrain
+            ? 'Missed train'
+            : 'Missed bus'
+          : s.hold
+            ? 'Hold +' + s.hold.minutes + ' min'
+            : s.affected
+              ? scenario.type === 'delay'
+                ? scenario.delay
+                  ? '+' + scenario.delay + ' min'
+                  : 'On time'
+                : scenario.type === 'fleet'
+                  ? 'Bus bridge'
+                  : scenario.type === 'closure'
+                    ? 'Station closed'
+                    : 'Elevator out'
+              : ''
       label.lastChild.textContent = status
       label.style.setProperty('--pin', color)
       const size = screen.w < 760 ? 10 : 12
       ctx.font = (active ? 650 : 550) + ' ' + (size + (active ? 2 : 0)) + 'px "Inter Variable",system-ui'
-      const width = Math.max(ctx.measureText(s.name).width, status.length * 6.3) + (active ? 22 : 4)
+      const width =
+        Math.max(ctx.measureText(s.name).width, status.length * 6.3) +
+        (active ? 22 : panorama || root.dataset.solar === 'day' ? 16 : 4)
       const hh = active ? (status ? 48 : 30) : 20
       if (risk && (!risk.has(id) || (w < 760 && s.rank > -1))) {
         label.hidden = true
@@ -576,7 +602,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    for (const d of district) {
+    for (const d of routeStops ? [] : district) {
       if ((panorama && view.span < 10) || view.span < d.lo || view.span > d.hi) continue
       const [x, y] = project(d.p)
       if (!Number.isFinite(x + y)) continue
@@ -716,7 +742,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
         } else view[key] = target[key]
       }
     if (dirty || moving) redraw()
-    else if (panorama && !paused && !reduce && ms - lastMotion > 1000 / 33) city.render(view, screen)
+    else if (panorama && !paused && !reduce && ms - lastMotion > 1000 / 33) city.render(view, screen, time)
     if (dirty || moving || ms - lastMotion > 1000 / 33) {
       animate(reduce ? 1 : ms * 0.001)
       lastMotion = ms
@@ -856,6 +882,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
       dirty = true
     },
     crowdStats: () => crowd?.getStats(),
+    activity: (start, end) => initCrowd().activity(start, end),
     stationStats: (id, t) => crowd?.stationStats(id, t),
     showPeople: (value) => {
       crowdVisible = value
@@ -891,6 +918,12 @@ export async function createMap(container, network, { onStation, onRider, onPick
       dirty = true
     },
     setTime(minutes) {
+      if (Math.floor(minutes * 4) !== Math.floor(time * 4)) dirty = true
+      if (!root.dataset.solar || Math.floor(minutes) !== Math.floor(time)) {
+        const { day, daylight } = solarLight(minutes)
+        root.dataset.solar = day > 0.3 ? 'day' : daylight > 0.2 ? 'dusk' : 'night'
+        root.style.setProperty('--sun-height', day)
+      }
       time = minutes
       lastMotion = -Infinity
     },
@@ -913,7 +946,7 @@ export async function createMap(container, network, { onStation, onRider, onPick
       }
       dirty = true
     },
-    focusRider(id) {
+    focusRider(id, viewOptions = {}) {
       stationId = null
       userRider = null
       riderId = id
@@ -922,7 +955,17 @@ export async function createMap(container, network, { onStation, onRider, onPick
       if (follow) {
         home = false
         const [x, z] = track()
-        fly({ x, z, span: 2.55, pitch: 1.145, angle: shortest(view.angle, 0.5) }, 1.25)
+        fly(
+          {
+            x,
+            z,
+            span: 2.55,
+            pitch: 1.145,
+            ...viewOptions,
+            angle: shortest(view.angle, viewOptions.angle ?? 0.5),
+          },
+          1.25,
+        )
       }
       dirty = true
     },

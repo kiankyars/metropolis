@@ -1,0 +1,1377 @@
+/* The map and timetable share one instrument bar. */
+:root {
+  --mint: #88e1c0;
+  --bad: #ff926e;
+  --dim: #abb1bb;
+  --white: #f7f8fa;
+  --line: #ffffff24;
+  --shade: #141619f5;
+  --surface: #17191df0;
+  --paper: #f7f7f5;
+  --radius: 9px;
+  --head: 52px;
+}
+@media (min-width: 760px) {
+  :root {
+    --pad: 20px;
+    --ctrl: 88px;
+    --edge: 20px;
+    --width: 350px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 9px;
+    font-weight: 615;
+  }
+  .brand img {
+    width: 25px;
+    height: 25px;
+    border-radius: 5px;
+  }
+  header nav {
+    position: static;
+    transform: none;
+    gap: 4px;
+    margin-left: 28px;
+    margin-right: auto;
+    height: auto;
+    padding-left: 18px;
+    border-left: 1px solid #ffffff26;
+  }
+  header nav button {
+    font-size: 13px;
+    padding: 6px 12px;
+    height: 30px;
+    border-radius: 5px;
+    color: #b5bac4;
+  }
+  nav button svg,
+  nav .selected:after {
+    display: none;
+  }
+  header nav .selected {
+    background: #ffffff15;
+    color: white;
+  }
+  .right {
+    gap: 8px;
+  }
+  .right .secondary {
+    height: 30px;
+    font-size: 12px;
+    font-weight: 520;
+    border-radius: 6px;
+  }
+  .sim {
+    padding-right: 16px;
+    color: #ababaf;
+    font-size: 12px;
+  }
+  .urban #impact,
+  #impact {
+    left: 30px;
+    top: calc(var(--head) + 26px);
+  }
+  .urban #impact h1 {
+    margin: 8px 0 9px;
+    gap: 10px;
+  }
+  .urban #impact h1 span {
+    font-size: clamp(44px, 4.35vw, 76px);
+    font-weight: 535;
+  }
+  .urban #impact h1 em {
+    font-size: clamp(17px, 1.45vw, 26px);
+  }
+  .urban #impact .city {
+    font-size: 13px;
+  }
+  .urban #dock:not(.details) {
+    bottom: var(--ctrl);
+  }
+  #app #time {
+    height: 68px;
+    padding: 0 24px;
+    gap: 15px;
+  }
+  #time .transport {
+    height: 32px;
+    width: 32px;
+  }
+  #time .transport svg {
+    width: 15px;
+  }
+  .clock strong {
+    font-size: 19px;
+  }
+  .clock {
+    width: 88px;
+  }
+  .metro-map,
+  .urban .metro-map {
+    --map-attribution-bottom: 72px;
+  }
+  .urban #mode {
+    bottom: var(--ctrl);
+  }
+  .entrypoint {
+    min-width: 268px;
+  }
+}
+@media (min-width: 760px) and (max-width: 1060px) {
+  :root {
+    --pad: 15px;
+    --width: 302px;
+    --edge: 16px;
+  }
+  .entrypoint {
+    min-width: 245px;
+  }
+}
+header,
+.urban header {
+  background: #111215ed;
+  border-color: #ffffff1f;
+  backdrop-filter: blur(24px);
+}
+.brand img,
+#loading img {
+  filter: grayscale(1) brightness(1.36);
+}
+.right .secondary,
+.secondary {
+  background: #ffffff0a;
+  border-color: #ffffff24;
+}
+.secondary:hover {
+  background: #ffffff13;
+  border-color: #ffffff40;
+}
+#impact {
+  text-shadow: 0 1px 8px #06091285;
+}
+#impact .city {
+  font-family: inherit;
+  font-weight: 540;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+#impact .city svg {
+  display: none;
+}
+#app:not(.story) #impact .city {
+  color: #eceef3;
+}
+.crowdKey {
+  gap: 14px;
+}
+.crowdKey i {
+  box-shadow: none !important;
+}
+.crowdKey b {
+  font: inherit;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+}
+.cityCaption {
+  color: #d2d7df;
+}
+.crowdKey,
+.cityCaption {
+  font-size: 12px;
+}
+#impact .follow {
+  border-radius: 6px;
+  background: #13171ddb;
+  box-shadow: none;
+  margin-top: 12px;
+}
+.follow svg:first-child,
+.cameraBar .shot svg:first-child {
+  color: #e7ecf2;
+}
+.entrypoint,
+.cameraBar,
+.group,
+.legend,
+.switch,
+.panel,
+dialog {
+  background: var(--surface);
+  border-color: #ffffff26;
+  border-radius: var(--radius);
+  box-shadow:
+    0 3px 16px #0002,
+    0 1px 4px #0001;
+  backdrop-filter: blur(24px);
+}
+.entrypoint {
+  padding: 5px 5px 1px;
+}
+.night {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 13px;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  font-weight: 620;
+}
+.night,
+.primary {
+  border-radius: 5px;
+  color: #131619;
+  background: var(--paper);
+  box-shadow: none;
+}
+.night:hover,
+.primary:hover {
+  background: #dedfdf;
+  color: #111;
+}
+.night > svg:last-child {
+  margin-left: auto;
+}
+.cameraBar,
+#mapTools .group {
+  padding: 3px;
+}
+.cameraBar .activeTour,
+.group .activeTour {
+  color: white;
+  background: #ffffff18;
+}
+.cameraBar button,
+.iconBtn {
+  border-radius: 5px;
+  color: #c6cbd3;
+}
+.labActions button {
+  font-weight: 490;
+  color: #d2d4db;
+}
+.labActions button:hover {
+  color: white;
+}
+.labActions button svg {
+  color: inherit;
+}
+#app #time {
+  inset: auto 0 0;
+  background: #121418f7;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid #ffffff24;
+  box-shadow: none;
+}
+#time .transport {
+  background: var(--paper);
+  color: #101215;
+}
+#time .transport:hover {
+  background: #d0d3d6;
+}
+.clock small,
+.clock em {
+  color: #b8bfca;
+}
+#time .speed {
+  color: #d0d3db;
+  border-color: #ffffff2a;
+}
+.ticks {
+  font:
+    11px 'Inter Variable',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #b9bec9;
+}
+#time .rail {
+  opacity: 0.88;
+}
+#time #seek {
+  background-size: 100% 2px;
+}
+.cityTicks {
+  font-size: 10.5px;
+  line-height: 12px;
+  color: #c0c6cf;
+  font-variant-numeric: tabular-nums;
+}
+.cityTicks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.dayGraph {
+  display: flex;
+  position: absolute;
+  align-items: flex-end;
+  inset: 16px 0 9px;
+  gap: 1px;
+  pointer-events: none;
+  opacity: 0.88;
+}
+.dayGraph i {
+  background: #818b99;
+  flex: 1;
+}
+.scrubHover {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  color: white;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 530;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  border-radius: 5px;
+  pointer-events: none;
+  transform: translate(-50%, 0);
+}
+.urban #time #seek {
+  height: 100%;
+  background-position: center calc(100% - 8px);
+  background-size: 100% 1px;
+}
+.urban #time #seek::-webkit-slider-thumb {
+  transform: translateY(14px);
+}
+#app #impact .city {
+  letter-spacing: -0.01em;
+}
+@media (max-width: 759px) {
+  .cityTicks {
+    display: none;
+  }
+  .dayGraph {
+    top: 2px;
+    bottom: 6px;
+  }
+  .urban #time #seek::-webkit-slider-thumb {
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 610px) {
+  .dayGraph i:nth-child(even) {
+    display: none;
+  }
+}
+
+#app:has([data-solar='day']) .metro-shade {
+  opacity: calc(0.42 - 0.35 * var(--sun-height, 1));
+}
+#app:has([data-solar='day']) #overlay {
+  background: radial-gradient(ellipse 600px 420px at 0 0, #14212fa6 0, #13233160 50%, transparent 90%);
+}
+#app:has([data-solar='day']).minimal #overlay {
+  background: none;
+}
+#app:has([data-solar='day']) #impact {
+  text-shadow: 0 1px 4px #051222aa;
+}
+[data-solar='day'] .metro-stop .metro-label:not(.active) {
+  background: #121a25dc;
+  color: white;
+  border-radius: 4px;
+  padding: 3px 6px;
+  text-shadow: none;
+}
+#app:not(.urban) .panel {
+  background: #16181cf5;
+}
+.panel .eyebrow,
+dialog .eyebrow {
+  font:
+    550 12px/1.35 'Inter Variable',
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #bfc4cd;
+}
+.panel .bar {
+  margin-bottom: 8px;
+}
+.panel p,
+dialog p {
+  color: #bbc1ca;
+}
+.panel .fine {
+  color: #a7aeb7;
+}
+.panel .comparison,
+.panel .connection,
+.panel .note,
+.experiment,
+dialog .note,
+.panel select,
+.panel .symbol,
+.choice .symbol,
+.panel .tag {
+  background: #ffffff08;
+  border-color: #ffffff1c;
+  border-radius: 6px;
+}
+.panel .tag {
+  color: #c2cec9;
+}
+.panel .comparison {
+  padding: 12px 14px;
+}
+.panel .primary {
+  height: 41px;
+}
+.bar h2,
+.caseBtn,
+h2 {
+  font-size: 22px;
+}
+#dialog {
+  border-radius: 12px;
+  background: #181a1efc;
+}
+#dialog .bar {
+  margin-bottom: 10px;
+}
+#dialog .qrCaption {
+  margin: 0;
+}
+.printLink {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  font-size: 13px;
+}
+#dialog:has(.qrCaption) {
+  width: min(405px, 94vw);
+}
+#dialog:has(.qrCaption) .textButton {
+  font-weight: 540;
+  padding: 11px 0;
+  margin: 0;
+}
+#dialog:has(.qrCaption) .codeBox img {
+  width: min(282px, 66vw, 38dvh);
+  height: auto;
+}
+#dialog:has(.qrCaption) .codeBox {
+  border-radius: 6px;
+  width: max-content;
+}
+#dialog:has(.qrCaption) .ticketRoute {
+  font-size: 13px;
+}
+
+/* Last train */
+.connecting #impact {
+  max-width: 332px;
+}
+.connecting #overlay {
+  background: radial-gradient(ellipse 485px 530px at 4% 16%, #070b12ed 0, #070b12ab 53%, transparent 95%);
+}
+.connecting #impact h1 {
+  font-size: clamp(38px, 3.6vw, 68px);
+  margin: 7px 0 8px;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+.connecting #impact h1 span {
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+}
+.dispatchPlace {
+  font-size: 15px;
+  font-weight: 520;
+  letter-spacing: -0.02em;
+}
+.connecting #impact p {
+  font-size: 15px;
+  max-width: 280px;
+  color: #edf0f4;
+  line-height: 1.5;
+}
+.destinations {
+  margin-top: 22px;
+  display: grid;
+  gap: 7px;
+  max-width: 305px;
+}
+.destination {
+  display: grid;
+  grid-template-columns: 125px 1fr 20px;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: #e5e7eb;
+  font-weight: 480;
+}
+.destination b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 540;
+}
+.destination div {
+  display: flex;
+  gap: 4px;
+}
+.destination i {
+  width: 8px;
+  height: 8px;
+  background: var(--bad);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #07090b80;
+}
+.destination .made {
+  background: var(--mint);
+}
+.connecting #mode,
+.connecting #mapTools {
+  display: none;
+}
+.connecting #dock {
+  width: 365px;
+}
+.dispatcher {
+  font-variant-numeric: tabular-nums;
+}
+.dispatcher .bar {
+  margin: 0;
+  gap: 0;
+}
+.dispatcher h2 {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  font-weight: 580;
+}
+.conditions button {
+  font-weight: 450;
+  font-size: 13px;
+  color: #c0c5cc;
+  padding: 3px 0;
+  gap: 4px;
+}
+.conditions button:hover {
+  color: white;
+  background: transparent;
+}
+.stops {
+  margin: 25px 0 0 5px;
+}
+.calling,
+.finalStop {
+  position: relative;
+  padding-left: 21px;
+}
+.calling {
+  padding-bottom: 26px;
+}
+.calling::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: -10px;
+  left: 0;
+  border-left: 2px solid #edca67;
+}
+.calling:first-child::before {
+  border-left: 2px dashed #8cc6ed;
+}
+.callHead::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #f2f4f7;
+  background: #15171b;
+  border-radius: 50%;
+}
+.callHead,
+.arrDep,
+.holdControl,
+.stepper,
+.dispatchActions {
+  display: flex;
+  align-items: center;
+}
+.callHead {
+  justify-content: space-between;
+  line-height: 22px;
+}
+.callHead strong {
+  font-size: 15px;
+  letter-spacing: -0.028em;
+}
+.callHead span {
+  font-size: 12px;
+  color: #c3c7d0;
+  font-weight: 490;
+}
+.callHead .tooEarly {
+  color: var(--bad);
+}
+.callHead .enough {
+  color: var(--mint);
+}
+.arrDep {
+  font-size: 12px;
+  gap: 7px;
+  color: #b9bec7;
+  margin: 13px 0 9px;
+}
+.arrDep time {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  color: white;
+  font-weight: 520;
+}
+.arrDep time s {
+  font-size: 12px;
+  color: #a0a8b5;
+  margin-right: 5px;
+  font-weight: 420;
+}
+.arrDep span:nth-child(3) {
+  margin-left: auto;
+}
+.holdControl {
+  gap: 7px;
+  font-size: 13px;
+  color: #dde1e9;
+}
+.stepper {
+  margin-left: auto;
+  justify-content: space-between;
+  border-radius: 6px;
+  background: #ffffff06;
+  border: 1px solid #ffffff21;
+  width: 133px;
+}
+.stepper button {
+  width: 34px;
+  height: 33px;
+  border-radius: 4px;
+  color: #f8f9fb;
+}
+.stepper button:disabled {
+  color: #888e96;
+}
+.stepper output {
+  font-size: 13px;
+  color: white;
+  font-weight: 560;
+}
+.downline .callHead span {
+  color: #b3bbc4;
+}
+.finalStop span {
+  font-size: 14px;
+}
+.dispatcher .foot {
+  padding: 23px var(--edge) 14px;
+}
+.dispatchActions {
+  justify-content: space-between;
+  margin-top: 13px;
+}
+.dispatchActions button {
+  color: #bec3cc;
+  font-size: 12px;
+  padding: 3px 0;
+  gap: 7px;
+}
+.dispatchActions button:hover {
+  color: white;
+}
+.connecting .ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  display: block;
+  white-space: nowrap;
+}
+.connecting .ticks span:first-child {
+  transform: none;
+}
+.connecting .ticks span:last-child {
+  transform: translateX(-100%);
+  color: white;
+}
+.connecting #time .rail {
+  background: none;
+}
+.connecting .rail i {
+  background: #e8edf5;
+  width: 1px;
+  bottom: -3px;
+}
+.connecting .metro-map button {
+  pointer-events: none;
+}
+.connecting .metro-map .metro-person {
+  font-size: 13px;
+  border-radius: 4px;
+  padding: 5px 10px;
+  margin-top: -22px;
+}
+.connecting .metro-map .metro-label.active {
+  border-radius: 5px;
+  box-shadow: 0 1px 5px #0006;
+}
+@media (max-width: 1060px) and (min-width: 760px) {
+  .connecting #dock {
+    width: 315px;
+  }
+  .connecting #impact {
+    left: 22px;
+    max-width: 242px;
+  }
+  .connecting #impact p {
+    font-size: 14px;
+  }
+  .destination {
+    grid-template-columns: 113px 1fr 16px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .destination div {
+    gap: 2px;
+  }
+  .destination i {
+    height: 6px;
+    width: 6px;
+  }
+  .callHead strong {
+    font-size: 14px;
+  }
+  .callHead span {
+    font-size: 11px;
+  }
+  .dispatcher h2 {
+    font-size: 19px;
+  }
+}
+@media (max-width: 920px) and (min-width: 760px) {
+  .destinations {
+    margin-top: 15px;
+    gap: 4px;
+  }
+  .connecting #impact {
+    max-width: 186px;
+  }
+  .connecting #impact h1 {
+    font-size: 32px;
+  }
+  .destination {
+    grid-template-columns: 93px 1fr 12px;
+    font-size: 10px;
+  }
+  .destination i {
+    height: 4px;
+    width: 4px;
+  }
+  .destination div {
+    gap: 1px;
+  }
+}
+@media (max-height: 690px), (max-width: 759px) {
+  .dispatcher .bar h2 {
+    font-size: 18px;
+  }
+  .stops {
+    margin-top: 12px;
+  }
+  .calling {
+    padding-bottom: 13px;
+  }
+  .arrDep {
+    margin: 4px 0;
+  }
+  .arrDep time {
+    font-size: 14px;
+  }
+  .dispatcher .foot {
+    padding: 10px 15px 9px;
+  }
+  .dispatcher .panelBody {
+    padding-top: 8px;
+  }
+  .dispatcher .foot .primary {
+    height: 38px;
+  }
+  .dispatchActions {
+    margin-top: 7px;
+  }
+  .stepper {
+    width: 119px;
+  }
+  .stepper button {
+    height: 28px;
+  }
+}
+@media (max-width: 759px) {
+  .brand img {
+    height: 21px;
+    width: 21px;
+  }
+  #app #time {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .urban #dock {
+    bottom: 59px;
+  }
+  .urban #mode {
+    bottom: 152px;
+  }
+  .urban .metro-map {
+    --map-attribution-bottom: 194px;
+  }
+  .urban #impact .city {
+    font-size: 11px;
+  }
+  .cityCaption,
+  .crowdKey {
+    font-size: 10px;
+  }
+  .entrypoint .night {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .night svg:first-child {
+    margin-left: 0;
+  }
+  .connecting #dock {
+    height: auto;
+    max-height: min(418px, 51dvh);
+    bottom: 57px;
+    width: auto;
+  }
+  .connecting .metro-map {
+    --map-attribution-bottom: calc(min(418px, 51dvh) + 62px);
+  }
+  .connecting #impact {
+    max-width: calc(100vw - 30px);
+    left: 16px;
+    top: calc(var(--head) + 12px);
+  }
+  .connecting #impact h1 {
+    margin: 4px 0;
+    font-size: 30px;
+  }
+  .connecting #impact p {
+    font-size: 12px;
+    max-width: 96vw;
+    margin: 2px 0;
+  }
+  .dispatchPlace {
+    font-size: 12px;
+  }
+  .destinations {
+    display: flex;
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .destination {
+    display: block;
+  }
+  .destination b,
+  .destination span {
+    display: none;
+  }
+  .destination div {
+    gap: 2px;
+  }
+  .destination i {
+    width: 6px;
+    height: 6px;
+  }
+  .connecting #time .ticks span {
+    display: none;
+  }
+  .connecting #time .ticks span:last-child {
+    display: block;
+  }
+  .connecting #time .speed {
+    display: none;
+  }
+  .connecting .callHead strong {
+    font-size: 14px;
+  }
+  .conditions button,
+  .callHead span {
+    font-size: 11px;
+  }
+  .arrDep {
+    gap: 5px;
+  }
+  .arrDep time s {
+    font-size: 10px;
+  }
+  .connecting #dock .dispatcher {
+    max-height: min(418px, 51dvh);
+  }
+  .connecting .stepper button {
+    height: 28px;
+  }
+  .connecting .stops {
+    margin-top: 9px;
+  }
+  .dispatcher .panelBody .bar {
+    height: 24px;
+  }
+  .dispatcher .holdControl {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .connecting .calling,
+  .connecting .finalStop {
+    padding-left: 16px;
+  }
+  .connecting .calling {
+    padding-bottom: 8px;
+  }
+  .dispatcher .foot {
+    padding-top: 8px;
+  }
+  .connecting .conditions button {
+    padding: 1px 0;
+  }
+  .connecting .arrDep {
+    margin: 2px 0;
+  }
+  .connecting .dispatchActions {
+    margin-top: 5px;
+  }
+  .connecting .finalStop {
+    line-height: 20px;
+  }
+  .connecting #mode {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .dispatcher .callHead strong,
+  .dispatcher .arrDep time {
+    font-size: 12px;
+  }
+  .dispatcher .callHead span,
+  .dispatcher .arrDep {
+    font-size: 10px;
+  }
+  .dispatcher .stepper {
+    width: 110px;
+  }
+  .calling .arrDep time s {
+    display: none;
+  }
+}
+
+/* Recorded handoff and local schedule comparison */
+#dialog:has(.runGrid) {
+  width: min(970px, 94vw);
+  max-height: 94dvh;
+}
+.runGrid {
+  display: grid;
+  grid-template-columns: 38fr 52fr;
+  gap: 28px;
+}
+.runGrid > div {
+  min-width: 0;
+}
+.runGrid h3 {
+  margin: 12px 0 8px;
+}
+.runGrid .task-intake {
+  background: #ffffff09;
+  border-radius: 5px;
+}
+.runGrid .historyRow small {
+  margin: 3px 0;
+}
+.runGrid .historyRow summary,
+.runMeta summary {
+  color: #c2c8d0;
+  cursor: pointer;
+}
+.runGrid .historyRow summary:hover,
+.runMeta summary:hover {
+  color: white;
+}
+.runGrid .history {
+  margin-top: 19px;
+}
+.runGrid .historyRow {
+  margin-bottom: 19px;
+}
+.runGrid .historyRow:last-child {
+  margin-bottom: 12px;
+}
+.runGrid .textButton {
+  justify-content: flex-start;
+}
+.runGrid .runMeta {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  font-size: 12px;
+}
+.runGrid .runMeta code {
+  margin-bottom: 12px;
+}
+.holdCharts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.holdCharts figure {
+  margin: 0;
+  min-width: 0;
+}
+.holdCharts figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  align-items: baseline;
+  margin: 4px 3px 12px 0;
+}
+.holdCharts figcaption b {
+  font-size: 18px;
+  font-weight: 560;
+  letter-spacing: -0.035em;
+}
+.holdCharts .matrix {
+  position: relative;
+  margin: 0 5px 23px 20px;
+  font-size: 10px;
+  color: #b2b7bf;
+}
+.matrix span {
+  position: absolute;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.matrix .yAxis {
+  top: 50%;
+  left: -15px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+.matrix .xAxis {
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.matrix .min {
+  bottom: -17px;
+  left: 0;
+}
+.matrix .busMax {
+  bottom: -17px;
+  right: 0;
+}
+.matrix .trainMax {
+  top: -2px;
+  left: -19px;
+}
+.matrix i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  border: 2px solid white;
+  box-shadow: 0 0 1px 2px #0009;
+  pointer-events: none;
+}
+.matrix canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  cursor: crosshair;
+  background: #151619;
+  touch-action: pan-y;
+}
+.holdCharts output {
+  display: block;
+  font:
+    500 12px/1.5 'Inter Variable',
+    sans-serif;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.matrixKey {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px 0 10px;
+  font-size: 12px;
+}
+.matrixKey i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+}
+.runGrid #holdSearch + small {
+  font-size: 11px;
+  color: #aeb5c1;
+}
+@media (max-width: 860px) {
+  .runGrid {
+    grid-template-columns: 1fr;
+  }
+  .runGrid > div + div {
+    grid-row: 1;
+  }
+  #dialog:has(.runGrid) {
+    width: min(520px, 95vw);
+  }
+}
+@media (max-width: 490px) {
+  .holdCharts figcaption,
+  .holdCharts figcaption b {
+    font-size: 11px;
+  }
+  .matrixKey,
+  .holdCharts output {
+    font-size: 10px;
+  }
+  .matrixKey {
+    gap: 8px;
+  }
+}
+@media (max-width: 759px) {
+  #app.connecting #overlay {
+    background: linear-gradient(to bottom, #0b0f16de 6%, #0b0f16ad 20%, transparent 32%);
+  }
+}
+
+/* A single continuous shot before the live timetable. */
+#app.opening header,
+#app.opening #time,
+.opening #mapTools,
+.opening #mode,
+.opening .metro-map button {
+  display: none;
+}
+.opening #map {
+  pointer-events: none;
+}
+#app.opening #overlay {
+  background: linear-gradient(
+    to bottom,
+    #07101c54,
+    transparent 19%,
+    transparent 58%,
+    #040912a6 92%,
+    #040912cf
+  );
+}
+.opening .metro-map {
+  --map-attribution-bottom: 12px;
+}
+#app.opening #impact {
+  top: 4.1vh;
+  left: 4vw;
+  filter: none;
+}
+.showTitle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  font-weight: 620;
+}
+.showTitle img {
+  filter: grayscale(1) brightness(1.4);
+}
+#app.opening #dock {
+  max-height: none;
+  inset: auto 4vw 6vh;
+  height: auto;
+  width: auto;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.runGrid .runMeta.proposal {
+  border: 0;
+  padding: 0;
+  margin-top: -6px;
+}
+.showInfo {
+  color: #fff;
+  text-shadow: 0 2px 15px #0409116e;
+}
+.showLocation {
+  font-size: clamp(17px, 1.44vw, 26px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+#showClock {
+  display: block;
+  font-size: clamp(50px, 5.9vw, 90px);
+  letter-spacing: -0.068em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 515;
+  line-height: 1.2;
+}
+#showClock em {
+  font-weight: 485;
+  font-style: normal;
+  font-size: 0.43em;
+  letter-spacing: -0.025em;
+}
+#showRiders {
+  font-size: clamp(14px, 1.2vw, 20px);
+  margin-top: 4px;
+  font-weight: 450;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+.showControls {
+  pointer-events: auto;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.showControls button {
+  font-size: 14px;
+  padding: 13px 16px;
+  border-radius: 6px;
+}
+.rollButton {
+  background: white;
+  color: #14181c;
+  font-weight: 620;
+}
+.rollButton:hover {
+  background: #e1e3e5;
+}
+.rollButton svg {
+  fill: currentColor;
+}
+.skipShow {
+  background: #16181caa;
+  color: #fff;
+}
+#app.rolling #dock:after {
+  content: '';
+  position: absolute;
+  bottom: -6vh;
+  left: -4vw;
+  width: 100vw;
+  height: 3px;
+  background: linear-gradient(90deg, white var(--position), #ffffff30 var(--position));
+}
+.rolling .showControls {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.rolling .showControls:is(:hover, :focus-within) {
+  opacity: 1;
+}
+@media (max-width: 670px) {
+  #app.opening #dock {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 25px;
+  }
+  .showControls {
+    gap: 5px;
+  }
+  .showControls button {
+    font-size: 12px;
+    padding: 11px;
+  }
+  .showTitle {
+    font-size: 17px;
+  }
+}
+
+.destination:has(button) div {
+  gap: 0;
+  margin-left: -2px;
+}
+.riderDot {
+  width: 12px;
+  height: 17px;
+  pointer-events: auto;
+}
+.riderDot:hover,
+.riderDot:focus-visible {
+  background: transparent;
+}
+.riderDot:hover i,
+.riderDot:focus-visible i {
+  transform: scale(1.5);
+  background: white;
+}
+.destinations small {
+  color: #ccd1db;
+  font-size: 12px;
+  margin-top: 5px;
+}
+#dialog:has(.passPicker) {
+  max-height: 95dvh;
+}
+#dialog .passPicker {
+  margin-bottom: 6px;
+}
+.passPicker select {
+  background-color: #ffffff09;
+  font-size: 15px;
+  padding: 10px 30px 10px 11px;
+  font-weight: 550;
+}
+#dialog:has(.passPicker) .codeBox {
+  margin-top: 14px;
+}
+#dialog:has(.passPicker) .codeBox img {
+  width: min(284px, 67vw, 33dvh);
+}
+#dialog:has(.passPicker) .qrCaption {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+@media (max-width: 1060px) {
+  .riderDot {
+    width: 8px;
+    height: 16px;
+  }
+  .destination:has(button) div {
+    margin-left: -1px;
+  }
+}
+@media (min-width: 760px) and (max-width: 920px) {
+  .riderDot {
+    width: 5px;
+    height: 15px;
+  }
+}
+@media (max-width: 759px) {
+  .destinations small {
+    display: none;
+  }
+  .destination:has(button) div {
+    margin-left: 0;
+  }
+  .riderDot {
+    height: 6px;
+  }
+}
+@media (max-height: 720px) {
+  #dialog:has(.passPicker) {
+    padding: 13px 20px;
+  }
+  #dialog:has(.passPicker) .ticketRoute {
+    margin: 9px 0;
+  }
+  #dialog:has(.passPicker) .codeBox {
+    margin: 9px auto;
+  }
+}

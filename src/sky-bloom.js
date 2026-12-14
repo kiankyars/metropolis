@@ -23,6 +23,8 @@ const composite = `
   varying vec2 texCoord;
   uniform sampler2D image;
   uniform sampler2D glow;
+  uniform float day;
+  uniform float twilight;
   vec3 blur(float level){
     vec2 pixel=exp2(level)/vec2(textureSize(glow,0));
     vec2 p=vec2(.55,.28)*pixel,q=vec2(.28,-.55)*pixel;
@@ -33,11 +35,11 @@ const composite = `
   void main(){
     vec3 color=texture2D(image,texCoord).rgb;
     vec3 radiance=.62*blur(.45)+.86*blur(1.96)+1.18*blur(3.52);
-    color+=(1.-color)*radiance;
+    color+=(1.-color)*radiance*(1.-.95*day-.64*twilight);
     gl_FragColor=vec4(color,1.);
   }`
 
-export function bloom(renderer) {
+export function bloom(renderer, { day, twilight }) {
   const frame = new T.WebGLRenderTarget(1, 1)
   const glow = new T.WebGLRenderTarget(1, 1, {
     depthBuffer: false,
@@ -51,7 +53,7 @@ export function bloom(renderer) {
       fragmentShader,
       depthWrite: false,
       depthTest: false,
-      uniforms: { image: { value: frame.texture }, glow: { value: glow.texture } },
+      uniforms: { day, twilight, image: { value: frame.texture }, glow: { value: glow.texture } },
     })
     const mesh = new T.Mesh(geometry, material)
     mesh.frustumCulled = false

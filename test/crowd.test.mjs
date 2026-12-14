@@ -225,3 +225,18 @@ test('the airport dwell appears once per train, and boarding windows are half op
   assert.equal(c.stationStats('24TH', 1532).boarding, 29)
   assert.equal(c.stationStats('24TH', 1532.01).boarding, 0)
 })
+
+test('the city timeline counts the same individual trips as the moving layer', () => {
+  const crowd = createCrowd(network, geometry)
+  for (const config of [{ type: 'delay' }, { type: 'closure', station: 'MCAR' }]) {
+    const plan = simulate(network, config)
+    for (const phase of ['before', 'after']) {
+      crowd.setPlan(plan, plan.scenario, phase)
+      const counts = crowd.activity(450, 1590)
+      for (const m of [450, 555, 720, 1027, 1400, 1531, 1547, 1563, 1590]) {
+        crowd.sample(m)
+        assert.equal(counts[m - 450], crowd.getStats().active)
+      }
+    }
+  }
+})

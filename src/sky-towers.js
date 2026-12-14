@@ -1,6 +1,7 @@
 import * as T from 'three'
 import earcut from 'three/src/extras/lib/earcut.js'
 import { elevation } from './map-geo'
+import { shadows } from './sky-daylight'
 import { haze } from './sky-atmosphere'
 
 const vertexShader = `
@@ -14,6 +15,7 @@ void main(){
 }`
 const fragmentShader = `
 ${haze}
+${shadows}
 uniform float seconds;
 varying vec3 vWorld;
 varying vec4 vWall;
@@ -32,17 +34,29 @@ void main() {
   float height = smoothstep(3.,46.,floors);
   vec2 footprint=fwidth(cell);
   float t = cell.y/floors;
+  float exposure=day+twilight;
+  vec3 normal=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+  vec3 view=normalize(cameraPosition-vWorld);
+  if(dot(view,normal)<0.)normal=-normal;
+  float direct=max(0.,dot(normal,sun));
+  float lit=exposure>0.?visibility(vWorld):1.;
+  vec3 beam=sunColor()*(.113+.62*direct)*lit*sunlit();
   if(vWall.w<0.){
     float tone=.46+tint*.86 + .25*height;
     vec3 roof=vec3(.132,.195,.262)*tone;
     if(tint>.93 && height>.1)roof+=vec3(.23,.11,.042);
+    vec3 paint=mix(vec3(.53,.531,.52),vec3(.986,.965,.905),tint);
+    if(tint>.91)paint*=vec3(1.,.67,.51);
+    vec3 sunlight=paint*(vec3(.56,.62,.69)+beam);
+    vec3 afterglow=paint*(vec3(.29,.288,.412)+beam)+roof*.63;
+    roof=roof*(1.-exposure)+day*sunlight+twilight*afterglow;
     gl_FragColor=vec4(aerial(roof,vWorld),1.);
     return;
   }
   vec2 room=floor(cell);
   float floorLight=rand(vec2(building,room.y));
   float windowLight=rand(room+building);
-  float lit=step(.84-.26*floorLight+.1*tint,windowLight);
+  float roomLit=step(.84-.26*floorLight+.1*tint,windowLight);
   float strip=step(.865,floorLight);
   vec2 f=abs(fract(cell)-.5);
   vec2 aa=clamp(footprint*.45,.04,.5);
@@ -50,7 +64,7 @@ void main() {
   vec2 mask=1.-smoothstep(aperture-aa,aperture+aa,f);
   float coverage=mask.x*mask.y;
   float width=max(footprint.x,footprint.y);
-  float lights=max(lit,.82*strip)*mix(coverage,.415,smoothstep(.55,1.65,width));
+  float lights=max(roomLit,.82*strip)*mix(coverage,.415,smoothstep(.55,1.65,width));
   lights=mix(lights,.04+.14*floorLight,smoothstep(1.2,3.6,width));
   vec3 gold=mix(vec3(1.,.522,.15),vec3(1.,.88,.67),floorLight);
   vec3 ice=mix(vec3(.32,.714,1.),vec3(.88,.955,1.),windowLight);
@@ -89,6 +103,47 @@ void main() {
       if(tint>.68 || tint<.18) color+=accent*exp(-top*1.45)*.95;
       if(tint>.87) color+=accent*.36*step(.952,fract(cell.x*.33));
     }
+  }
+  if(exposure>0.){
+    // The street darkens the lowest floors. Glass catches the sky and a
+    // narrow sun highlight that moves with the camera around each tower.
+    float occlusion=.65+.35*smoothstep(0.,.22,vWorld.y);
+    float sideLight=.644+.43*face;
+    float glazing=smoothstep(.47,.66,tint)*height;
+    if(building==1.||building==3.)glazing=1.;
+    vec3 paint=mix(vec3(.989,.957,.897),vec3(.65,.66,.695),tint);
+    if(tint>.24&&tint<.34)paint=vec3(.747,.488,.371);
+    if(building==2.||building==4.||building==5.)paint=vec3(1.,.976,.882);
+    if(building==6.)paint=vec3(.87,.78,.615);
+    vec3 reflected=reflect(-view,normal);
+    float spec=pow(max(0.,dot(reflected,sun)),145.)*lit*sunlit();
+    float edge=pow(1.-abs(dot(view,normal)),3.);
+    float reflection=clamp(.133+.46*face+.33*t+.36*reflected.y+.294*edge,0.,1.);
+    vec3 pane=mix(vec3(.026,.092,.154),vec3(.532,.816,.978),reflection);
+    pane+=spec*sunColor()*1.08;
+    float grain=.733+.211*floorLight+.152*windowLight;
+    pane*=grain*(.79+.21*lit);
+    float windows=mix(coverage,.37,smoothstep(.55,1.48,width));
+    vec3 concrete=paint*(vec3(.567,.628,.716)*sideLight+beam);
+    vec3 stone=mix(concrete,pane*.73,windows*(.83+.15*tint));
+    vec3 curtain=mix(pane,concrete,.06+.134*(1.-mask.y));
+    vec3 wall=mix(stone,curtain,glazing);
+    if(building==1.){
+      wall*=vec3(.69,.868,1.);
+      wall+=.116*vec3(.818,.949,1.)*(1.-mask.y);
+      wall=mix(wall,mix(pane,vec3(.582,.739,.852),.37),smoothstep(.855,.899,t));
+    }else if(building==2.){
+      wall=mix(wall,concrete,smoothstep(.61,.737,t));
+    }else if(building==3.){
+      float brace=abs(abs(fract(cell.x/10.)-.5)-abs(fract(t*3.)-.5));
+      wall=mix(wall,vec3(.815,.91,.945),1.-smoothstep(.015,.062,brace));
+    }else if(building==4.||building==5.){
+      wall=(t>.76&&t<.94)?wall:concrete;
+    }
+    vec3 dusk=paint*vec3(.226,.213,.326)*sideLight+paint*beam;
+    vec3 rose=mix(vec3(.327,.383,.644),vec3(.986,.531,.301),solarGlow(reflected));
+    dusk=mix(dusk,rose*grain*(.31+.69*reflection)+spec*sunColor(),glazing*.81);
+    color=color*(1.-day-.21*twilight)+(wall*day+dusk*twilight)*occlusion;
   }
   gl_FragColor=vec4(aerial(color,vWorld),1.);
 }`
@@ -178,6 +233,7 @@ function mesh(blocks, tiles, beacons, material, clearance) {
   geometry.setAttribute('wall', new T.BufferAttribute(attr, 4))
   geometry.setIndex(new T.BufferAttribute(index.subarray(0, idx), 1))
   const mesh = new T.Mesh(geometry, material)
+  mesh.layers.enable(1)
   mesh.renderOrder = 1
   return mesh
 }
@@ -190,9 +246,9 @@ function landmark(id, x, z, h, r, n, profile) {
   return { id, x, z, h, base: 0, pts, profile }
 }
 
-export function towers(world, waterfront, blocks, tiles, beacons, { density, seconds }, clearance) {
+export function towers(world, waterfront, blocks, tiles, beacons, uniforms, clearance) {
   const material = new T.ShaderMaterial({
-    uniforms: { density, seconds },
+    uniforms,
     vertexShader,
     fragmentShader,
     transparent: true,

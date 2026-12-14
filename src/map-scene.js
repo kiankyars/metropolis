@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { gunzipSync } from 'fflate'
 import { unit, layers, elevation, elevationMap, measure, clamp } from './map-geo'
+import { trees } from './sky-trees'
 import { towers } from './sky-towers'
 import { streetLights } from './sky-lights'
+import { solarLight, solarShadows, drawFlat } from './sky-daylight'
 import { bloom } from './sky-bloom'
 import { bridges } from './sky-bridges'
 import { sky, terrainVertex, terrainFragment } from './sky-atmosphere'
@@ -18,7 +20,7 @@ function plane(tile, tiles, uniforms) {
   }
   const level = tiles.indexOf(tile)
   // Omit faces under more detailed tiles, retaining the crossfade at each edge.
-  if (level < 2) {
+  if (level < tiles.length - 1) {
     const indices = geometry.index.array,
       visible = []
     const overlays = tiles.slice(level + 1)
@@ -91,7 +93,8 @@ async function binary(url) {
 export async function createScene(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true })
   const renderer = gl ? new T.WebGLRenderer({ canvas, context: gl }) : null
-  const lights = renderer && bloom(renderer)
+  const compact = window.innerWidth < 760 || (navigator.deviceMemory || 8) < 4
+  const shadows = renderer && solarShadows(renderer, compact)
   const flat = !renderer && canvas.getContext('2d')
   const camera = new T.PerspectiveCamera(38, 1, 0.025, 560)
   const world = new T.Scene(),
@@ -99,13 +102,22 @@ export async function createScene(canvas) {
   const reflection = new T.WebGLRenderTarget(1, 1)
   const density = { value: 0 },
     resolution = { value: new T.Vector2() }
-  const uniforms = { density, resolution, seconds: { value: 0 }, reflection: { value: reflection.texture } }
+  const uniforms = {
+    density,
+    resolution,
+    seconds: { value: 0 },
+    reflection: { value: reflection.texture },
+    day: { value: 0 },
+    twilight: { value: 0 },
+    sun: { value: new T.Vector3() },
+    ...shadows?.uniforms,
+  }
+  const lights = renderer && bloom(renderer, uniforms)
   world.background = new T.Color(0x06111f)
   const traffic = [],
     beacons = [],
     blocks = [],
     clearance = []
-  const compact = window.innerWidth < 760 || (navigator.deviceMemory || 8) < 4
   const tiles = await Promise.all(
     layers.map(async (tile) => {
       const base = '/maps/' + tile.name
@@ -129,7 +141,7 @@ export async function createScene(canvas) {
   }
   const height = (x, z) => (renderer ? elevation(tiles, x, z) : 0)
   if (renderer) {
-    world.add(sky(), waterfront)
+    world.add(sky(uniforms), waterfront)
     for (const tile of tiles) world.add(plane(tile, tiles, uniforms))
     towers(world, waterfront, blocks, tiles, beacons, uniforms, clearance)
     const streets = streetLights(traffic, beacons, height, uniforms)
@@ -138,7 +150,7 @@ export async function createScene(canvas) {
     traffic.length = beacons.length = blocks.length = 0
   }
   const projection = new T.Matrix4()
-  let w, h, dpr, cx, cy, state
+  let w, h, dpr, cx, cy, state, canopy
   function project(p, y = height(...p)) {
     if (flat) {
       const { x, z, angle, span, pitch } = state
@@ -159,7 +171,8 @@ export async function createScene(canvas) {
       depth,
     ]
   }
-  function render(view, screen) {
+  function render(view, screen, time = 1200) {
+    const solar = solarLight(time)
     const { x, z, angle, pitch, span } = (state = view)
     if (w !== screen.w || h !== screen.h || dpr !== screen.dpr) {
       ;({ w, h, dpr } = screen)
@@ -192,10 +205,19 @@ export async function createScene(canvas) {
       camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h)
       camera.updateMatrixWorld()
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      uniforms.day.value = solar.day
+      uniforms.twilight.value = solar.twilight
+      uniforms.sun.value.copy(solar.sun)
+      if (solar.daylight > 0 && !canopy) {
+        canopy = trees(tiles, height, uniforms)
+        world.add(canopy)
+      }
+      if (canopy) canopy.visible = solar.daylight > 0 && span < 15
+      shadows.render(world, view, solar.sun)
       uniforms.seconds.value = performance.now() * 0.001
       density.value = 0.066 * Math.min(1, 4.3 / span) * Math.sin(pitch) ** 3
       renderer.setRenderTarget(reflection)
-      renderer.setClearColor(0x000000)
+      renderer.setClearColor(0x000000, 0)
       // Mirror only the waterfront geometry, at a lower resolution.
       if (span < 23 && pitch > 0.85) {
         waterfront.scale.y = -1
@@ -204,14 +226,7 @@ export async function createScene(canvas) {
       } else renderer.clear()
       lights.render(world, camera)
     } else {
-      flat.setTransform(dpr, 0, 0, dpr, 0, 0)
-      flat.fillStyle = '#071422'
-      flat.fillRect(0, 0, w, h)
-      flat.translate(cx, cy)
-      flat.scale(h / span, (h / span) * Math.cos(pitch))
-      flat.rotate(angle)
-      flat.translate(-x, -z)
-      for (const tile of tiles) flat.drawImage(tile.image, tile.x, tile.z, tile.w, tile.h)
+      drawFlat(flat, tiles, view, screen, solar)
     }
   }
   function dispose() {
@@ -220,6 +235,7 @@ export async function createScene(canvas) {
       obj.material?.uniforms?.tile?.value.dispose()
       obj.material?.dispose()
     })
+    shadows?.dispose()
     lights?.dispose()
     reflection.dispose()
     renderer?.dispose()

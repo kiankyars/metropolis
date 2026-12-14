@@ -354,6 +354,8 @@ function summarize(trips, groups) {
     avgDuration: served ? +(duration / served).toFixed(1) : 0, trips, load, busCount: trips.filter(t => t.mode === 'bus').length }
 }
 
+export { shift, journeyLeg, summarize }
+
 export function verifyTrips(network, trips) {
   const stations = new Set(network.stations.map(s => s.id))
   const ids = new Set()

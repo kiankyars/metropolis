@@ -1,28 +1,25 @@
 import { tryDepartureTimes } from './trial.js'
 
+const duration = (n) => `${n} minute${n === 1 ? '' : 's'}`
+
 export function nightShift(plan, receipt, clock) {
   const { before, after, scenario, holds, riders } = plan
   const [inbound, express, train] = riders[0].after
   const lastBus = before.trips.find((t) => t.id === express.tripId).departures[0]
   const partial = tryDepartureTimes(plan, holds[0].minutes, 0)
-  const departure = express.depart
-  const atRisk = before.stranded
-  const protectedTrips = atRisk - after.stranded
+  const local = tryDepartureTimes(plan, holds[0].minutes, 0, 1)
+  const scheduled = inbound.arrive - scenario.delay
   const operator = receipt ? 'Factory Droid · saved run' : 'Timetable replay'
   const verifier = receipt ? 'Vercel Sandbox · saved run' : 'Timetable replay'
-  const verifyText = receipt
-    ? `Of ${receipt.tested.toLocaleString('en-US')} options, none connects everyone with a shorter total hold.`
-    : 'Both transfers now have enough time.'
-  const wait = holds[1].minutes
   return [
     [
       0,
       1027,
       1033,
       0,
-      'San Francisco · 5:07 PM',
-      'A city in motion',
-      'One rider needs two connections to get home. A delay on the last train puts both at risk.',
+      `San Francisco · ${clock(1027)}`,
+      'Maya’s last train home',
+      'Maya’s headed to Millbrae. Tonight, buses replace trains between 24th Street and Daly City.',
     ],
     [
       5,
@@ -30,17 +27,17 @@ export function nightShift(plan, receipt, clock) {
       inbound.depart + 3,
       1,
       `Montgomery St · ${clock(inbound.depart)}`,
-      'Maya is going home',
-      'She needs a train, a replacement bus and one last train to Millbrae.',
+      `${duration(lastBus - scheduled)} to catch the bus`,
+      `Maya’s train is due at 24th Street at ${clock(scheduled)}. The last bus leaves at ${clock(lastBus)}.`,
     ],
     [
       10,
       inbound.depart + 3,
       lastBus,
       2,
-      `Inbound train · ${inbound.tripId}`,
-      `A ${scenario.delay}-minute delay`,
-      `The last bus leaves at ${clock(lastBus)}. Maya’s train won’t arrive until ${clock(inbound.arrive)}.`,
+      'Yellow Line · Southbound',
+      `${duration(scenario.delay)} late`,
+      `Maya’s train will reach 24th Street at ${clock(inbound.arrive)}, ${duration(inbound.arrive - lastBus)} after the bus leaves.`,
     ],
     [
       16,
@@ -48,44 +45,46 @@ export function nightShift(plan, receipt, clock) {
       inbound.arrive,
       3,
       '24th Street / Mission',
-      `${atRisk} riders miss the bus`,
-      'Both buses leave before the train arrives. Which one should dispatch hold?',
+      `${before.stranded} riders miss the bus`,
+      `Dispatch can hold either bus. The express reaches Daly City ${duration(local.busArr - partial.busArr)} ahead of the local.`,
     ],
     [
       21,
       inbound.arrive,
-      departure + 2,
+      express.depart + 2,
       4,
       operator,
-      `Hold the express ${holds[0].minutes} min`,
-      `It leaves at ${clock(departure)}. Without a second hold, ${partial.missedTrain} still miss the last train in Daly City.`,
+      `Hold the express for ${duration(holds[0].minutes)}`,
+      `All ${before.stranded} board at ${clock(express.depart)}. ${partial.missedTrain} still miss the last train at Daly City.`,
     ],
     [
       27,
-      departure + 2,
+      express.depart + 2,
       train.depart,
       5,
       verifier,
-      `Hold the train ${wait} more min`,
-      `${partial.missedTrain} more riders make it. ${verifyText}`,
+      `Hold the train for ${duration(holds[1].minutes)}`,
+      `The bus arrives at ${clock(express.arrive)}. A ${clock(train.depart)} departure gives Maya ${duration(train.depart - express.arrive)} to reach the platform.`,
     ],
     [
       34,
       train.depart,
       train.arrive,
       6,
-      `Daly City · Train ${train.tripId}`,
-      `All ${protectedTrips} have a route`,
-      `Maya reaches Millbrae at ${clock(train.arrive)}. Crew availability and transfer paths still need review.`,
+      `Daly City · ${clock(train.depart)}`,
+      'Maya catches the train',
+      `${partial.served} riders end their trip at Daly City. Maya and ${partial.missedTrain - 1} others head south.`,
     ],
     [
       42,
       train.arrive,
       train.arrive,
       7,
-      'Simulation complete',
-      `${atRisk} → ${after.stranded} stranded`,
-      'Inspect the proposal, scan Maya’s pass or export the revised timetable.',
+      `Millbrae · ${clock(train.arrive)}`,
+      `${before.stranded} → ${after.stranded} stranded`,
+      receipt
+        ? `The two holds total ${duration(holds[0].minutes + holds[1].minutes)}. None of the ${receipt.tested.toLocaleString('en-US')} schedules tested got everyone home with less.`
+        : `Maya reaches Millbrae at ${clock(train.arrive)}.`,
     ],
   ]
 }

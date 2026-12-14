@@ -114,33 +114,8 @@
   font-weight: 660;
   text-align: left;
 }
-.night em {
-  display: block;
-  font-style: normal;
-  font-size: 11.5px;
-  font-weight: 480;
-  letter-spacing: -0.012em;
-  margin-top: 4px;
-}
-.night > svg {
-  margin-left: 12px;
-}
-.night:hover {
-  background: #a0ffe6;
-}
-.nightIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #062f30;
-  color: #81f7d5;
-  width: 32px;
-  height: 32px;
-}
-.nightIcon svg {
-  width: 14px;
-  fill: currentColor;
+.night > svg:last-child {
+  margin-left: auto;
 }
 .exploreBtn {
   padding: 11px 7px;
@@ -394,10 +369,6 @@
   }
   .night > svg {
     margin-left: auto;
-  }
-  .night em {
-    margin-top: 2px;
-    font-size: 10px;
   }
   .exploreBtn {
     padding: 7px;

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { measure, mix, point } from './map-geo'
 import { haze } from './sky-atmosphere'
 
-export function bridges(beacons, traffic, height, { density }, lamp) {
+export function bridges(beacons, traffic, height, { density, day, twilight, sun }, lamp) {
   const xyz = [],
     rgb = []
   const color = new T.Color()
@@ -60,7 +60,7 @@ export function bridges(beacons, traffic, height, { density }, lamp) {
     const cable = golden ? 0xff9951 : 0xacdcf4
     const anchor = (t) => t === 0 || t === 1 || t === 0.522
     const approach = at(-0.108, height(x - dx * 0.108, z - dz * 0.108) + 0.008)
-    const exit = at(1.07, height(x + dx * 1.07, z + dz * 1.07) + 0.008)
+    const exit = at(1.07, height(x + dx * 1.07, z + dz * 1.07) - 0.009)
     const drive = [approach, at(0, deck), at(1, deck), exit]
     for (let i = 0; i < 3; i++) {
       beam(drive[i], drive[i + 1], 0.054, 0.017, 0x273441)
@@ -213,11 +213,12 @@ export function bridges(beacons, traffic, height, { density }, lamp) {
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  geometry.computeVertexNormals()
   const mesh = new T.Mesh(
     geometry,
     new T.ShaderMaterial({
       vertexColors: true,
-      uniforms: { density },
+      uniforms: { density, day, twilight, sun },
       transparent: true,
       side: T.DoubleSide,
       forceSinglePass: true,
@@ -225,12 +226,18 @@ export function bridges(beacons, traffic, height, { density }, lamp) {
       ${haze}
       varying vec3 vColor;
       void main(){
-        vColor=aerial(color,position);
+        float orange=step(color.b*1.47,color.r);
+        vec3 steel=mix(vec3(.291,.347,.384)+color*.682,vec3(.656,.157,.073)*(.4+color.r),orange);
+        if(orange>.5&&position.x>0.)steel=vec3(.72,.723,.716);
+        steel*=vec3(.734,.805,.853)+sunColor()*.493*max(0.,dot(-normal,sun));
+        vec3 warm=mix(color,vec3(.491,.413,.48)+.284*color,.5);
+        vColor=aerial(color*(1.-day-twilight)+day*steel+twilight*warm,position);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: 'varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.);}',
     }),
   )
+  mesh.layers.enable(1)
   mesh.renderOrder = 3
   return mesh
 }

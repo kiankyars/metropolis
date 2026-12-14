@@ -1,7 +1,7 @@
 // Local coordinates in kilometres. Heading is measured from south.
 export const cameras = [
   { name: 'Market Street', x: 1.34, z: -3.51, angle: 0.47, pitch: 1.385, span: 3.42, pace: 0.018 },
-  { name: 'Bay Bridge', x: 2.0, z: -3.59, angle: 1.95, pitch: 1.392, span: 3.36, pace: 0.023 },
+  { name: 'Bay Bridge', x: 2.37, z: -3.72, angle: 1.74, pitch: 1.38, span: 2.85, pace: 0.017 },
   { name: 'Downtown', x: 1.46, z: -3.8, angle: -1.99, pitch: 1.26, span: 2.69, pace: 0.047 },
   { name: 'The Mission', x: 0.43, z: -0.18, angle: -0.54, pitch: 1.24, span: 3.18, pace: 0.022 },
   { name: 'Transbay Tube', x: 6.25, z: -4.59, angle: 1.26, pitch: 1.04, span: 8.6, pace: 0.025 },

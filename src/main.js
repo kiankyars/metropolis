@@ -2,6 +2,10 @@ import '@fontsource/ibm-plex-mono/latin-400.css'
 import './style.css'
 import './city.css'
 import { startSweep } from './sweep.js'
+import './desk.css'
+import { showSearch } from './frontier-view.js'
+import { passengers, personForPass } from './crowd-pass.js'
+import { connectionState, drawConnection } from './connection.js'
 import { nightShift } from './night.js'
 import { cameras } from './cameras.js'
 import {
@@ -52,6 +56,7 @@ import {
   Building2,
   ChevronLeft,
   Video,
+  Sunset,
   Clapperboard,
 } from 'lucide'
 import { linkFor, readLink } from './links.js'
@@ -89,10 +94,10 @@ const esc = (s) =>
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
 const defaultCase = { type: 'delay', station: '24TH', delay: 12, transfer: 1, cut: 20, seed: 42 }
 const cases = {
-  delay: ['Last train delay', TrainFront, 'A late train misses the last replacement bus.'],
-  closure: ['Station closure', Ban, 'Remove all boarding and alighting at one station.'],
-  elevator: ['Elevator outage', Accessibility, 'Test a step-free detour around a closed platform.'],
-  fleet: ['Bus shortage', BusFront, 'Reduce the number of replacement bus trips.'],
+  delay: ['Last train delay', TrainFront, 'The last bus leaves before the train arrives.'],
+  closure: ['Station closure', Ban, 'Trains pass through without stopping.'],
+  elevator: ['Elevator outage', Accessibility, 'Route riders to a step-free entrance.'],
+  fleet: ['Bus shortage', BusFront, 'Cut trips on the 24th Street bus route.'],
 }
 let traces = []
 let scenario = { ...defaultCase },
@@ -150,7 +155,79 @@ let showTime = 0,
   chapter = -1,
   lastStats = -1,
   shotElapsed = 0
-const exploring = () => page === 'city' || page === 'shift'
+const exploring = () => page === 'city' || page === 'shift' || page === 'opening'
+
+let elapsed = 0
+let openingCase
+function openShow(slow = false) {
+  endCity()
+  openingCase = slow ? { ...defaultCase, delay: 14, transfer: 2 } : defaultCase
+  scenario = { ...openingCase }
+  run()
+  page = 'opening'
+  playing = false
+  seePeople = true
+  map.showPeople(true)
+  map.setPlan(plan, scenario, 'before')
+  map.showCity(1, true)
+  map.drift(true)
+  cityHud()
+  $('app').classList.add('opening')
+  put('mapTools', '')
+  put('mode', '')
+  put('time', '')
+  put('impact', `<div class="showTitle"><img src="/mark.svg" width="27" height="27" alt="">Metropolis</div>`)
+  put(
+    'dock',
+    `<div class="showInfo"><div class="showLocation">San Francisco</div><span id="showClock"></span>
+    <div id="showRiders">66,137 simulated journeys · 50 stations</div></div>
+    <div class="showControls"><div id="showTransport"></div>${btn('cut', 'Skip to last train' + svg(ChevronRight, 16), 'skipShow')}</div>`,
+  )
+  elapsed = 0
+  openingPlay(false)
+  openingTick(0)
+}
+function openingPlay(roll) {
+  playing = roll
+  $('app').classList.toggle('rolling', roll)
+  put(
+    'showTransport',
+    btn(
+      'roll',
+      svg(roll ? Pause : Play, 16) + (roll ? 'Pause' : elapsed ? 'Resume' : 'Play sunset'),
+      'rollButton',
+    ),
+  )
+}
+function openingTick(dt) {
+  elapsed += dt
+  if (elapsed >= 12) {
+    startConnection(openingCase)
+    return
+  }
+  // Keep the short November twilight visible for the middle of the shot.
+  const beats = [
+    [0, 720],
+    [3.5, 966],
+    [6, 1027],
+    [9, 1077],
+    [12, 1150],
+  ]
+  const index = beats.findIndex(([t]) => t > elapsed)
+  const [t0, m0] = beats[index - 1],
+    [t1, m1] = beats[index]
+  minute = m0 + ((m1 - m0) * (elapsed - t0)) / (t1 - t0)
+  map.setTime(minute)
+  $('showClock').innerHTML = `${time(minute, true)} <em>PM</em>`
+  $('dock').style.setProperty('--position', (100 * elapsed) / 12 + '%')
+  const stats = map.crowdStats()
+  if (elapsed && stats?.active) $('showRiders').textContent = nice(stats.active) + ' riders in motion'
+}
+function endOpening() {
+  if (page !== 'opening') return
+  $('app').classList.remove('opening', 'rolling')
+  $('dock').style.removeProperty('--position')
+}
 const canAnimate = !matchMedia('(prefers-reduced-motion: reduce)').matches
 function stopSweep() {
   if (!sweep) return
@@ -192,7 +269,61 @@ function inspectClosure(id) {
   speed = 90
   refresh()
 }
+let trial = null,
+  manifest = []
+function leaveTrial() {
+  if (!trial) return
+  trial = null
+  manifest = []
+  $('app').classList.remove('connecting')
+  map.focusRider(null)
+  map.reset()
+  stage = 0
+  phase = 'before'
+  page = 'map'
+  minute = 1512
+  speed = 30
+  playing = canAnimate
+}
+function startConnection(config = defaultCase) {
+  endCity()
+  scenario = { ...defaultCase, ...config }
+  run()
+  page = 'connection'
+  manifest = passengers(network, plan)
+  phase = 'after'
+  seePeople = true
+  map.showPeople(true)
+  cityHud()
+  $('app').classList.add('connecting')
+  put('mode', '')
+  put('mapTools', '')
+  testHolds(0, 0)
+}
+function testHolds(bus, train) {
+  const previous = trial
+  trial = connectionState(plan, clamp(bus, 0, 60), clamp(train, 0, 60))
+  const { inbound, preview, place, at, from } = trial
+  const advance = previous && place > previous.place && canAnimate
+  start = inbound.depart
+  end = at
+  minute = advance ? from : at
+  speed = 180
+  playing = !!advance
+  masthead()
+  drawConnection(trial, evidence, { manifest, put, btn, time, stop, svg, iconBtn, primary })
+  map.setPlan(preview, scenario, 'after')
+  timeline()
+  const views = [
+    { angle: -0.38, pitch: 1.29, span: 2.65 },
+    { angle: -0.54, pitch: 1.27, span: 4.7 },
+    { angle: 0.69, pitch: 1.22, span: 6.1 },
+  ]
+  map.focusRider(preview.riders[0].id, views[place])
+}
 function cityView(initial = false, cam = 0) {
+  endOpening()
+  leaveTrial()
   stopSweep()
   person = selectedStop = null
   closureExperiment = false
@@ -207,6 +338,8 @@ function cityView(initial = false, cam = 0) {
   refresh()
 }
 function endCity() {
+  endOpening()
+  leaveTrial()
   stopSweep()
   if (!exploring()) return
   if (compact) action('clean')
@@ -219,6 +352,7 @@ function endCity() {
   } else speed = 600
 }
 function shiftStart(slow = false) {
+  leaveTrial()
   if (compact) action('clean')
   stopSweep()
   person = selectedStop = null
@@ -273,8 +407,8 @@ function cityPanel() {
     put(
       'dock',
       `<div class="entrypoint">
-      ${btn('shift', `<span class="nightIcon">${svg(Play, 18)}</span><span>Run the night shift<em>Last train rescue · 42 sec</em></span>${svg(ArrowRight, 19)}`, 'night')}
-      <div class="labActions">${btn('choose', svg(Settings2, 15) + 'Disrupt service', 'exploreBtn')}${btn('stress', svg(Radar, 15) + 'Stress test', 'exploreBtn', 'Test all 50 station closures')}</div>
+      ${btn('connection', `${svg(TrainFront, 18)}Last train to Millbrae ${svg(ArrowRight, 18)}`, 'night')}
+      <div class="labActions">${btn('choose', svg(Settings2, 15) + 'Scenarios', 'exploreBtn')}${btn('shift', svg(Play, 13) + 'Watch 42s replay', 'exploreBtn')}</div>
     </div>`,
     )
     return
@@ -387,7 +521,7 @@ function cityHud() {
   lastStats = -1
 }
 function pickRider(r) {
-  if (page === 'shift') return
+  if (page === 'shift' || page === 'opening' || trial) return
   if (compact) action('clean')
   if (!exploring()) {
     page = 'city'
@@ -443,7 +577,7 @@ function pickStation(id) {
     return
   }
   if (compact) action('clean')
-  if (page === 'shift') return
+  if (page === 'shift' || page === 'opening' || trial) return
   if (page !== 'city') {
     showStation(id)
     return
@@ -583,13 +717,15 @@ function masthead() {
       ['city', Building2, 'City'],
       ['map', MapIcon, 'Dispatch'],
       ['riders', Users, 'Riders'],
-      ['log', ClipboardList, 'Dispatch log'],
+      ['log', ClipboardList, 'Log'],
     ]
       .map(([id, icon, label]) =>
         btn(
           id,
           svg(icon) + `<span>${label}</span>`,
-          page === id || (page === 'shift' && id === 'city') ? 'selected' : '',
+          page === id || (page === 'shift' && id === 'city') || ((trial || page === 'scan') && id === 'map')
+            ? 'selected'
+            : '',
           label,
           `aria-pressed="${page === id}"`,
         ),
@@ -598,7 +734,7 @@ function masthead() {
   )
   put(
     'right',
-    `<span class="sim"><i></i>Simulation</span>${iconBtn('help', CircleHelp, 'How Metropolis works')}${btn('export', svg(Download, 16) + '<span>Export</span>', 'secondary', 'Export recovery plan')}`,
+    `<span class="sim">Bay Area simulation</span>${iconBtn('help', CircleHelp, 'How Metropolis works')}${btn('export', svg(Download, 16) + '<span>Export</span>', 'secondary', trial && !trial.verified ? 'Use the proposed holds to export' : 'Export recovery plan', trial && !trial.verified ? 'disabled' : '')}`,
   )
 }
 function impact() {
@@ -631,12 +767,12 @@ function range(key, caption, icon, unit, min, max, step = 1) {
 function incident() {
   const { type } = scenario
   const s = delay()
-    ? 'Track work replaces trains with buses from 24th Street to Daly City. Will the last riders make the connection?'
+    ? 'Buses replace trains between 24th Street and Daly City.'
     : type === 'fleet'
-      ? 'Cut the last bus trips of the day, then redistribute the same reduced service to protect connections.'
+      ? 'Compare cutting the last trips with spreading the cuts across the day.'
       : type === 'closure'
-        ? 'No one can board or exit here. Trains can pass through. Test a street shuttle to nearby stops.'
-        : 'Assume every affected rider needs step-free access. Keep existing curb buses and test a shuttle around the rail platform.'
+        ? 'Trains skip this station. Shuttles serve nearby stops.'
+        : 'All riders here need step-free access. A shuttle bypasses the platform.'
   const stationInput = ['closure', 'elevator'].includes(type)
     ? `<label class="field">Affected station<div class="select"><select id="station" aria-label="Affected station">${[
         ...network.stations,
@@ -662,7 +798,7 @@ function incident() {
     <p>${s}</p>
     <div class="fields">${stationInput}${delay() ? range('delay', 'Train delay', Clock3, ' min', 1, 30) : type === 'fleet' ? range('cut', 'Trips removed', BusFront, '%', 5, 60, 5) : ''}
       ${range('transfer', 'Transfer time', Footprints, ' min', 1, 10)}</div>
-    ${impactText}</div>
+    ${impactText}${delay() && plan.before.stranded ? btn('try', svg(Clock3, 16) + 'Adjust departure times' + svg(ChevronRight, 15), 'listLink') : ''}</div>
     <div class="foot">${primary(plan.before.stranded ? 'Find recovery plan' : 'Check timetable')}</div>`
 }
 function actions() {
@@ -694,8 +830,8 @@ function review() {
     ${applied && rider() ? share(rider().name + '’s rider pass') : ''}
     ${btn('checks', svg(ShieldCheck, 16) + `${plan.checks.filter((c) => c.ok).length} of ${plan.checks.length} checks passed${delay() ? ' · Test holds' : ''} ` + svg(ChevronRight, 15), 'listLink')}
     ${btn('log', svg(ClipboardList, 16) + (evidence ? 'Factory + Vercel run' : 'Local dispatch log') + svg(ChevronRight, 15), 'listLink')}
-    ${pending ? `<p class="warn">${nice(pending)} riders still have no route. Further service is needed.</p>` : ''}
-    <p class="fine">${applied ? 'Applied in this simulation only. No agency service has changed.' : delay() ? `Review crew availability and the ${scenario.transfer}-minute transfers before real dispatch.` : 'Vehicle capacity, crew availability and street access require field review.'}</p>
+    ${pending ? `<p class="warn">${nice(pending)} riders still have no route.</p>` : ''}
+    <p class="fine">Simulation only. Crews and vehicle capacity are unverified.</p>
     </div><div class="foot">${applied ? primary('Export dispatch pack', 'export', Download) : primary('Apply in simulation', 'apply', Check, !checksPass())}</div>`
 }
 function itinerary() {
@@ -729,13 +865,13 @@ function audit() {
   const tasks = e
     ? `<h2>Verified replay</h2><p class="fine">Saved run · ${scenario.delay} min late · ${scenario.transfer} min transfer</p>
     <div class="trace">
-    ${row(Layers, 'Vercel Board', `${esc(e.board.channel)}<br>Task claimed → replay → review.`)}
-    ${row(SquareTerminal, 'Factory Droid', esc(e.report.headline) + '. Tested both final buses.')}
+    ${row(Layers, 'Vercel Board', `${esc(e.board.channel)}<br>Awaiting dispatch review`)}
+    ${row(SquareTerminal, 'Factory Droid', esc(e.report.headline) + '.')}
     ${row(ShieldCheck, 'Vercel Sandbox', `${nice(e.tested)} alternatives · ${nice(e.totalRows)} stop times checked · ${e.changedRows} changed`)}
     ${row(PersonStanding, 'Dispatcher review', 'Confirm crews, vehicles and actual transfer times.', 'human')}
     </div>
-    ${btn('proof', svg(ListChecks, 16) + 'Inspect run and IDs' + svg(ChevronRight, 15), 'listLink')}`
-    : `<h2>Local simulation</h2><p>This input runs in your browser. No saved agent run matches these settings.</p>${actions()}
+    ${btn('proof', svg(ListChecks, 16) + 'Run details' + svg(ChevronRight, 15), 'listLink')}`
+    : `<h2>Local simulation</h2><p>No saved run matches this scenario.</p>${actions()}
      ${btn('checks', svg(ListChecks, 16) + 'Inspect checks' + svg(ChevronRight, 15), 'listLink')}`
   const other = receipts.filter((r) => r !== e)
   return `<div class="panelBody">${intro}${tasks}${other.length ? `<div class="eyebrow load">Load a verified run</div>${other.map((r) => runLink(r.scenario)).join('')}` : ''}</div>
@@ -760,9 +896,23 @@ function tools() {
       : `<div class="legend"><span><i></i>Rail</span><span><i></i>Bus bridge</span><span><i></i>Disruption</span></div>`,
   )
 }
+let activity
+function activityChart() {
+  activity = map.activity(start, end)
+  const peak = activity.reduce((a, b) => Math.max(a, b), 1)
+  const points = Array.from({ length: 190 }, (_, i) => i * 6)
+  const bars = points
+    .map((i) => `<i style="height:${Math.max(4, (activity[i] / peak) * 100)}%"></i>`)
+    .join('')
+  const marks = [480, 600, 720, 840, 960, 1080, 1200, 1320, 1440, 1560]
+  return `<div class="cityTicks">${marks.map((m) => `<span style="left:${((m - start) * 100) / (end - start)}%">${time(m).replace(':00', '')}</span>`).join('')}</div>
+  <div class="dayGraph" aria-label="Active riders across the service day">${bars}</div>
+  <output class="scrubHover" id="peek" hidden></output>`
+}
 function timeline() {
-  const events =
-    page === 'riders' && rider()
+  const events = trial
+    ? trial.preview.riders[0].after.slice(1).map((l) => l.depart)
+    : page === 'riders' && rider()
       ? rider()[phase].flatMap((l) => [l.depart, l.arrive])
       : delay() && !exploring()
         ? [
@@ -771,22 +921,49 @@ function timeline() {
             1547 + (isAfter() ? plan.holds[1].minutes : 0),
           ]
         : []
-  const ticks = Array.from(
-    { length: 7 },
-    (_, i) =>
-      `<span>${time(Math.round(start + ((end - start) * i) / 6), !exploring() && (delay() || page === 'riders'))}</span>`,
-  ).join('')
+  const ticks = trial
+    ? [stop(trial.inbound.from), stop('24TH'), stop('DALY'), stop('MLBR')]
+        .slice(0, trial.place + 2)
+        .map(
+          (name, i) =>
+            `<span style="left:${(100 * ((i ? trial.preview.riders[0].after[i - 1].arrive : start) - start)) / (end - start)}%">${name}</span>`,
+        )
+        .join('')
+    : Array.from(
+        { length: 7 },
+        (_, i) =>
+          `<span>${time(Math.round(start + ((end - start) * i) / 6), !exploring() && (delay() || page === 'riders'))}</span>`,
+      ).join('')
   put(
     'time',
     `<div id="transport">${pl()}</div><div class="clock"><strong id="clock"></strong><small>${delay() && !exploring() ? 'Nov 16' : 'Nov 15–16'} · PT</small></div>
     <div class="scrub">
-    <div class="ticks">${ticks}</div>
+    ${
+      page === 'city'
+        ? activityChart()
+        : `<div class="ticks">${ticks}</div>
     <div class="rail">${Array.from(new Set(events))
       .map((m) => `<i title="${time(m)}" style="left:${(100 * (m - start)) / (end - start)}%"></i>`)
-      .join('')}</div>
+      .join('')}</div>`
+    }
     <input type="range" id="seek" aria-label="Replay time" min="${start}" max="${end}" step="0.01" value="${minute}"></div>
     ${btn('speed', speed + '×', 'speed', 'Change playback speed')}${iconBtn('replay', RotateCcw, 'Replay from start', 'rewind')}`,
   )
+  if (page === 'city') {
+    const scrub = $('seek')
+    scrub.onpointermove = (e) => {
+      const bounds = scrub.getBoundingClientRect()
+      const pct = clamp((e.clientX - bounds.left) / bounds.width, 0, 1)
+      const i = Math.round(pct * (end - start))
+      const peek = $('peek')
+      peek.style.left = clamp(pct * bounds.width, 60, bounds.width - 60) + 'px'
+      peek.textContent = time(start + i) + ' · ' + nice(activity[i]) + ' riders'
+      peek.hidden = false
+    }
+    scrub.onpointerleave = scrub.onpointercancel = () => {
+      $('peek').hidden = true
+    }
+  }
   updateTime()
 }
 function updateTime() {
@@ -797,6 +974,7 @@ function updateTime() {
   $('seek').value = minute
   $('seek').setAttribute('aria-valuetext', time(minute))
   $('time').style.setProperty('--progress', (100 * (minute - start)) / (end - start) + '%')
+
   if (page === 'riders' && rider())
     document.querySelectorAll('.leg').forEach((l, i) => {
       const list = rider()[phase],
@@ -815,6 +993,12 @@ function play(active) {
 function tick(t) {
   const dt = clamp(t - last, 0, 250) / 1000
   map.pauseCamera(!playing || $('dialog').open)
+  if (page === 'opening') {
+    if (playing && !document.hidden) openingTick(dt)
+    last = t
+    requestAnimationFrame(tick)
+    return
+  }
   if (page === 'scan') {
     last = t
     requestAnimationFrame(tick)
@@ -836,7 +1020,7 @@ function tick(t) {
   if (playing && !document.hidden && !$('dialog').open) {
     minute += (dt * speed) / 60
     if (minute >= end) {
-      if (page === 'riders' || person) {
+      if (page === 'riders' || person || trial) {
         minute = end
         play(false)
       } else minute = start
@@ -891,8 +1075,8 @@ function dialog(title, body) {
 }
 function showCases() {
   dialog(
-    'Choose a scenario',
-    `<p>Each change replays the same Sunday service.</p>
+    'Scenarios',
+    `<p>Sunday, November 15 · BART</p>
    ${Object.entries(cases)
      .map(([k, [name, icon, detail]]) =>
        btn(
@@ -902,6 +1086,7 @@ function showCases() {
        ),
      )
      .join('')}
+   ${btn('stress', row(Radar, 'Compare closures', '50 stations, each closed for one day') + svg(ChevronRight, 18), 'choice')}
    <div class="eyebrow load">${receipts.length ? 'Verified Factory runs' : 'Last train presets'}</div>
    ${(receipts.length ? receipts.map((e) => e.scenario) : [defaultCase, { delay: 14, transfer: 2 }]).map(runLink).join('')}`,
   )
@@ -924,7 +1109,7 @@ function showChecks() {
   const experiment = delay()
     ? `<section class="experiment">
     <div class="bar"><h3>Test a different hold</h3>${btn('optimum', 'Use plan', 'back')}</div>
-    <small>Try removing one minute. The exported plan stays the same.</small>
+    <small>Exports use the proposed times.</small>
     <div class="switch">${btn('express', 'Express bus', 'selected')}${btn('local', 'Local bus')}</div>
     ${plan.holds.map((h, i) => `<label class="range" for="try-${i}"><span>${svg(i ? TrainFront : BusFront, 15)}${i ? 'Train hold' : 'Bus hold'}</span><output id="try-${i}-val">${h.minutes} min</output></label><input type="range" min="0" max="60" data-unit=" min" id="try-${i}" value="${h.minutes}" style="--p:${(h.minutes / 60) * 100}%">`).join('')}
     <div id="trialResult" aria-live="polite"></div>
@@ -941,9 +1126,9 @@ function updateTrial() {
   const times = tryDepartureTimes(plan, +$('try-0').value, +$('try-1').value, alternate)
   const count = times.missedBus + times.missedTrain
   const caption = times.missedBus
-    ? 'The bus leaves before riders can board.'
+    ? 'Riders miss the last bus.'
     : times.missedTrain
-      ? 'The bus makes it. The last train leaves too soon.'
+      ? 'Riders miss the last train at Daly City.'
       : `Both transfers work. Millbrae arrival ${time(times.arrives)}.`
   put(
     'trialResult',
@@ -974,22 +1159,32 @@ function showProof() {
   const e = evidence
   if (!e) return
   dialog(
-    'Dispatch evidence',
-    `<p>Recorded ${new Date(e.generatedAt).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} PT. The browser verifies the saved proposal and independently recomputes both holds.</p>
-  <h3>Vercel Board · ${esc(e.board.channel)}</h3>${traceView(e)}
-  <h3>Factory Droid</h3><p>${esc(e.report.brief)}</p><small>${esc(e.factory.model)} · ${e.factory.trials.length} trials</small><code>${esc(e.factory.sessionId)}</code>
-  <h3>Vercel Sandbox</h3><code>${esc(e.sandbox.id)}</code>${checks(e.checks)}
-  <p>${esc(e.report.caveat)} Applying a preview here leaves the Board review pending.</p>
-  ${primary('Download run receipt', 'receipt', Download)}`,
+    'Last train · Saved run',
+    `<div class="runGrid"><div>
+      <h3>Vercel Board · ${esc(e.board.channel)}</h3>${traceView(e)}
+      <details class="runMeta"><summary>Run IDs and checks</summary><p>${new Date(e.generatedAt).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} PT</p>
+      <b>Factory Droid</b><code>${esc(e.factory.sessionId)}</code>
+      <b>Vercel Sandbox</b><code>${esc(e.sandbox.id)}</code>${checks(e.checks)}</details>
+      ${btn('receipt', svg(Download, 15) + 'Download run receipt', 'textButton')}
+    </div><div>
+      <h3>Factory Droid</h3>
+      <p>${esc(e.report.headline)}.</p>
+      <details class="runMeta proposal"><summary>Droid response</summary><p>${esc(e.report.brief)}</p></details>
+      <h3>Vercel Sandbox</h3>
+      <p>${nice(e.tested)} timetables tested. ${e.changedRows} of ${nice(e.totalRows)} stop times changed.</p>
+      <div id="holdSearch"></div>
+      <small>The rings mark the shortest total holds. Hover to recalculate a timetable.</small>
+    </div></div>`,
   )
+  showSearch($('holdSearch'), plan)
 }
 function showExport() {
   dialog(
-    'Export recovery plan',
+    'Export timetable',
     `<p>${cases[scenario.type][0]} · ${nice(plan.before.stranded)} → ${nice(plan.after.stranded)} stranded</p>
    ${actions()}<h3>Dispatch pack</h3>
-   <p>Print-ready dispatch memo, driver timetable, all rider itineraries, assumptions, ${evidence ? 'run receipt and' : 'and'} a reimportable GTFS schedule.</p>
-   <div class="note">${svg(ShieldCheck, 18)}<div>Simulation only. No service changes will be published. ${stage === 2 ? 'Reviewed in this browser.' : 'Draft for review.'}</div></div>
+   <p>Driver timetable, itineraries, dispatch memo, revised GTFS feed${evidence ? ', run receipt' : ''} and sources.</p>${delay() && checksPass() ? `<a class="textButton printLink" href="${sheetsUrl()}" target="_blank" rel="noopener">${svg(ClipboardList, 16)} Print all ${plan.after.total} passes</a>` : ''}
+   <div class="note">${svg(ShieldCheck, 18)}<div>Simulation only · Pending dispatch review</div></div>
    ${primary('Download ZIP', 'zip', FileArchive, !checksPass())}
    ${btn('gtfs', svg(FileDown, 16) + 'GTFS schedule only', 'textButton', '', !checksPass() ? 'disabled' : '')}`,
   )
@@ -997,17 +1192,21 @@ function showExport() {
 function help() {
   dialog(
     'About Metropolis',
-    `<p>What if a dispatcher could test a service disruption against every affected journey, then hand a checked timetable to the next shift?</p>
-  <h3>Explore the city</h3><p>Each small moving point on the network represents one simulated passenger. Walks to and from stations use illustrative street grids. Passenger locations on a vehicle are spread out for visibility. Tap a person or choose Follow a rider. Close their origin station to compare their route with and without shuttles. Each person has their own QR itinerary. Tap a station for its next departures. Use the left and right arrows to switch cameras. Press C to hide or restore the city controls.</p><h3>Try the last train</h3><p>Change the delay, find a recovery plan, then follow Maya. Compare both timetables, inspect the dispatch log and export a simulation package. Select a station to test its closure. Drag to pan, scroll to zoom, shift-drag to rotate. Space pauses playback.</p>
-  <h3>Stress test</h3><p>We run 50 independent full-day closures. The planner reroutes every affected journey, adds curb shuttles and checks the result. Compare the rankings before and after, open any plan, or export the CSV. Each station is a separate experiment.</p>
-  <h3>What counts as stranded?</h3><p>A modeled rider has no complete route left that day. Counts reflect affected journeys only. We combine <a href="https://www.bart.gov/news/articles/2026/news20261015" target="_blank" rel="noopener">BART’s November 15, 2026 track work</a> and <a href="https://www.bart.gov/schedules/developers/gtfs" target="_blank" rel="noopener">published schedule</a> with <a href="https://www.bart.gov/about/reports/ridership" target="_blank" rel="noopener">November 16, 2025 exit counts</a>.</p>
-  <p>We assign 29 late-night journeys to the last train as a stress test. The other scenarios use 66,137 modeled exits. Names, delays, vehicle positions and street shuttles are simulated. Capacity, crew limits and curb accessibility need independent review.</p>
-  <h3>What runs here?</h3><p>Two saved Factory Droid proposals went through Vercel Board and Vercel Sandbox. The browser checks their fingerprints and reroutes locally for every edit. Map lights are illustrative. <a href="/maps/credits.html" target="_blank" rel="noopener">Map credits ↗</a></p>
+    `<p>Each dot follows one simulated passenger. Select a dot to see the trip or a station to see departures.</p>
+  <h3>Controls</h3><p>Drag to pan. Shift-drag to rotate. Scroll to zoom. Space pauses playback. In the city, use ← and → to switch cameras and C to hide the controls. Choose Sunset to last train in the camera menu for the opening shot.</p>
+  <h3>Last train to Millbrae</h3><p>Track work put buses between 24th Street and Daly City. In this scenario, 29 riders need the last bus. A rider counts as stranded if no remaining service gets them to their destination.</p>
+  <h3>Sources</h3><p>We combined <a href="https://www.bart.gov/news/articles/2026/news20261015" target="_blank" rel="noopener">BART’s November 15, 2026 track work</a> and <a href="https://www.bart.gov/schedules/developers/gtfs" target="_blank" rel="noopener">published schedule</a> with <a href="https://www.bart.gov/about/reports/ridership" target="_blank" rel="noopener">November 16, 2025 exit counts</a>.</p>
+  <p>The 66,137 journeys use historical exit counts. Rider names, delays, walking paths, vehicle positions and extra shuttles are simulated. Crews, capacity and street access need field review. Each closure runs separately.</p>
+  <h3>Dispatch runs</h3><p>Factory Droid proposed two timetable changes through Vercel Board. Vercel Sandbox checked both runs. This browser verifies the saved results and recalculates each edit.  <a href="/maps/credits.html" target="_blank" rel="noopener">Map credits ↗</a></p>
   <h3>Project contributors</h3><p>Kian Kyars and Ivar Åkerholm · <a href="https://github.com/kiankyars/metropolis" target="_blank" rel="noopener">GitHub ↗</a></p>`,
   )
 }
-async function showPass(passenger = rider(), passId = riderIndex) {
+const sheetsUrl = () => esc(linkFor(location.origin, scenario) + '&sheets=1')
+async function showPass(passenger = rider(), passId = riderIndex, dispatch = false) {
   if (!passenger) return
+  const picker = dispatch
+    ? `<label class="select passPicker"><select aria-label="Rider itinerary" id="passChoice">${trial.stops.map(({ to }) => `<optgroup label="${esc(stop(to))}">${manifest.map((p, i) => (p.to === to ? `<option value="${i}" ${p === passenger ? 'selected' : ''}>${esc(p.name)} → ${esc(stop(p.to))}</option>` : '')).join('')}</optgroup>`).join('')}</select>${svg(ChevronDown, 16)}</label>`
+    : ''
   const url = linkFor(location.origin, scenario, passId)
   const qr = await QRCode.toDataURL(url, {
     width: 520,
@@ -1016,12 +1215,12 @@ async function showPass(passenger = rider(), passId = riderIndex) {
     errorCorrectionLevel: 'M',
   })
   dialog(
-    passenger.name + '’s rider pass',
-    `<p>Scan to open the revised itinerary on a phone. This link recreates the simulation without a login.</p>
+    dispatch ? 'Rider passes' : passenger.name + '’s rider pass',
+    `${picker}<p class="qrCaption">${dispatch ? `${time(passenger.after[0].depart)} – ${time(passenger.after.at(-1).arrive)} · ${passenger.after.length - 1} transfer${passenger.after.length === 2 ? '' : 's'}` : 'Scan for the revised timetable.'}</p>
     <a class="codeBox" href="${esc(url)}" target="_blank" rel="noopener"><img alt="Scan to open this rider pass" width="232" height="232" src="${qr}"></a>
     <div class="ticketRoute">${esc(stop(passenger.from))} → ${esc(stop(passenger.to))}</div>
-    <a id="passLink" class="primary openPass" href="${esc(url)}" target="_blank" rel="noopener">Open rider pass ${svg(ArrowRight, 17)}</a>
-    ${btn('copy', svg(Copy, 16) + 'Copy pass link', 'textButton')}`,
+    <a id="passLink" class="primary openPass" href="${esc(url)}" target="_blank" rel="noopener">Open itinerary ${svg(ArrowRight, 17)}</a>
+    ${dispatch ? `<a class="textButton printLink" href="${sheetsUrl()}" target="_blank" rel="noopener">${svg(ClipboardList, 16)} Print all ${plan.after.total} passes</a>${btn('zip', svg(FileArchive, 16) + 'Download dispatch ZIP', 'textButton')}` : btn('copy', svg(Copy, 16) + 'Copy pass link', 'textButton')}`,
   )
 }
 async function download(kind) {
@@ -1061,12 +1260,55 @@ function action(key) {
   if (!key) return
   const [command, param, id] = key.split('-')
   if (
-    !['close', 'proof', 'help', 'export', 'choose', 'checks', 'copy', 'express', 'local', 'optimum'].includes(
-      command,
-    )
+    ![
+      'close',
+      'proof',
+      'help',
+      'export',
+      'choose',
+      'checks',
+      'copy',
+      'express',
+      'local',
+      'optimum',
+      'issue',
+    ].includes(command)
   )
     $('dialog').close()
   switch (command) {
+    case 'show':
+      openShow()
+      break
+    case 'roll':
+      openingPlay(!playing)
+      break
+    case 'cut':
+      startConnection(openingCase)
+      break
+    case 'connection':
+      startConnection()
+      break
+    case 'try':
+      startConnection(scenario)
+      break
+    case 'hold': {
+      const diff = id === 'more' ? 1 : -1
+      if (param === 'reset') testHolds(0, 0)
+      else testHolds(trial.bus + (param === 'bus' ? diff : 0), trial.train + (param === 'train' ? diff : 0))
+      break
+    }
+    case 'suggest': {
+      if (param === 'plan') testHolds(...plan.holds.map((h) => h.minutes))
+      else if (param === 'bus') testHolds(trial.action[1], trial.train)
+      else testHolds(trial.bus, trial.action[1])
+      break
+    }
+    case 'issue':
+      if (trial?.verified && checksPass()) {
+        const passenger = manifest[Number(param ?? 0)]
+        if (passenger) showPass(passenger, passenger.pass ?? passenger.id, true)
+      }
+      break
     case 'stress':
       stressTest()
       break
@@ -1113,9 +1355,10 @@ function action(key) {
     case 'cameras':
       dialog(
         'Jump to a camera',
-        cameras
-          .map((c, i) => btn('cam-' + i, svg(Video, 17) + c.name + svg(ChevronRight, 16), 'listLink'))
-          .join(''),
+        btn('show', svg(Sunset, 17) + 'Sunset to last train · 12s' + svg(ChevronRight, 16), 'listLink') +
+          cameras
+            .map((c, i) => btn('cam-' + i, svg(Video, 17) + c.name + svg(ChevronRight, 16), 'listLink'))
+            .join(''),
       )
       break
     case 'cam':
@@ -1305,6 +1548,15 @@ function events() {
   })
   document.addEventListener('keydown', (e) => {
     if ($('dialog').open) return
+    if (page === 'opening') {
+      if (e.target.closest('[data-do="cut"]') && e.code === 'Space') return
+      if (!e.repeat && e.code === 'Space') {
+        e.preventDefault()
+        openingPlay(!playing)
+      } else if (e.key === 'Escape') cityView()
+      else if (e.key === 'ArrowRight') startConnection(openingCase)
+      return
+    }
     if (page === 'scan') {
       if (e.key === 'Escape') cityView()
       return
@@ -1325,7 +1577,7 @@ function events() {
       action('clean')
       return
     }
-    if (e.key === 'Escape' && page === 'shift') cityView()
+    if (e.key === 'Escape' && (page === 'shift' || trial)) cityView()
     if (page === 'city' && !e.target.closest('input,select')) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         action(e.key === 'ArrowLeft' ? 'prevCam' : 'nextCam')
@@ -1351,6 +1603,10 @@ function events() {
     }
   })
   document.addEventListener('change', ({ target: t }) => {
+    if (t.id === 'passChoice') {
+      action('issue-' + t.value)
+      return
+    }
     if (t.id === 'rider') {
       follow(+t.value)
       return
@@ -1382,14 +1638,24 @@ function events() {
 async function init() {
   network = await fetch('/data/transit.json').then((r) => r.json())
   const params = readLink(location.search, network)
+  const query = new URLSearchParams(location.search)
+  if (query.has('sheets') && !query.has('pass') && params.scenario.type === 'delay') {
+    scenario = { ...defaultCase, ...params.scenario }
+    run()
+    const { renderPasses } = await import('./passes.js')
+    const html = renderPasses(network, plan)
+    if (!html) throw new Error('No complete itinerary available')
+    document.open()
+    document.write(html)
+    document.close()
+    return
+  }
   if (params.pass !== null) {
     const { renderPass } = await import('./pass.js')
     scenario = { ...defaultCase, ...params.scenario }
     run()
     const r =
-      typeof params.pass === 'string'
-        ? (await import('./crowd-pass.js')).personForPass(network, plan, params.pass)
-        : plan.riders[params.pass]
+      typeof params.pass === 'string' ? personForPass(network, plan, params.pass) : plan.riders[params.pass]
     const url = linkFor(location.origin, scenario)
     document.title = 'Metropolis · ' + (r ? r.name + '’s itinerary' : 'Rider pass')
     document.body.classList.add('ticketPage')
@@ -1413,6 +1679,7 @@ async function init() {
           }
         },
         onRider: (id) =>
+          !trial &&
           follow(
             Math.max(
               0,
@@ -1426,12 +1693,25 @@ async function init() {
   map = scene
   receipts = proofs
   loadTraces(receipts).then((r) => (traces = r))
-  const query = new URLSearchParams(location.search)
-  if (query.has('case')) configure(params.scenario)
+  if (query.has('show')) openShow(query.get('show') === 'slow')
+  else if (query.has('demo'))
+    startConnection(
+      query.get('demo') === 'slow'
+        ? { delay: 14, transfer: 2 }
+        : params.scenario.type === 'delay'
+          ? params.scenario
+          : defaultCase,
+    )
+  else if (query.has('case')) configure(params.scenario)
   else {
     run()
     const n = Number(query.get('camera'))
     cityView(true, Number.isInteger(n) && cameras[n] ? n : 0)
+    const at = Number(query.get('minute'))
+    if (query.has('minute') && at >= 450 && at <= 1590) {
+      minute = at
+      updateTime()
+    }
     if (query.has('night')) shiftStart(query.get('night') === 'slow')
     else if (query.has('stress')) stressTest()
     else if (query.get('cinema') === '1') action('clean')

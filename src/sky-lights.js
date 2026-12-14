@@ -7,9 +7,13 @@ const vertexShader = `
   uniform float density;
   uniform vec2 resolution;
   uniform float seconds;
+  uniform float day;
+  uniform float twilight;
   #ifdef TRAFFIC
     attribute vec3 target;
     attribute vec4 phase;
+    varying vec2 heading;
+    varying vec3 paint;
   #endif
   void main(){
     vec3 p=position;
@@ -32,18 +36,42 @@ const vertexShader = `
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     float size=abs(light.w)*resolution.y/gl_Position.w;
     gl_PointSize=clamp(size,3.,42.);
+    #ifdef TRAFFIC
+      vec4 delta=projectionMatrix*modelViewMatrix*vec4(target-position,0.);
+      vec2 axis=(delta.xy*gl_Position.w-gl_Position.xy*delta.w)*resolution;
+      heading=axis/max(length(axis),.000001);
+      paint=mix(vec3(.074,.117,.16),vec3(.982,.953,.892),step(.39,phase.x));
+      if(phase.x>.8)paint=vec3(.672,.158,.085);
+      intensity*=1.-.88*day-.2*twilight;
+    #else
+      intensity*=1.-day-.27*twilight;
+    #endif
     vColor=intensity*abs(light.rgb)*exp(-.73*density*gl_Position.w)*min(1.,size*.21);
   }`
 
 const fragmentShader = `
   varying vec3 vColor;
+  #ifdef TRAFFIC
+    varying vec2 heading;
+    varying vec3 paint;
+    uniform float day;
+  #endif
   void main(){
     vec2 p=gl_PointCoord-.5;
     float d=dot(p,p);
-    gl_FragColor=vec4(vColor*(1.95*exp(-d*305.)+.24*exp(-d*35.)),1.);
+    vec3 lamps=vColor*(1.95*exp(-d*305.)+.24*exp(-d*35.));
+    #ifdef TRAFFIC
+      vec2 uv=abs(vec2(dot(p,heading*vec2(1.,-1.)),dot(p,heading.yx)));
+      float body=day*(1.-smoothstep(.072,.117,max(.59*uv.x,uv.y)));
+      float window=1.-smoothstep(.016,.032,abs(uv.x-.079));
+      vec3 roof=mix(paint,vec3(.205,.278,.314),window);
+      gl_FragColor=vec4(lamps+body*roof,body);
+    #else
+      gl_FragColor=vec4(lamps,1.);
+    #endif
   }`
 
-function lights(points, tints, { density, resolution, seconds }, targets, phases) {
+function lights(points, tints, { density, resolution, seconds, day, twilight }, targets, phases) {
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   geometry.setAttribute('light', new T.Float32BufferAttribute(tints, 4))
@@ -52,9 +80,12 @@ function lights(points, tints, { density, resolution, seconds }, targets, phases
     geometry.setAttribute('phase', new T.Float32BufferAttribute(phases, 4))
   }
   const material = new T.ShaderMaterial({
-    uniforms: { density, resolution, seconds },
+    uniforms: { density, resolution, seconds, day, twilight },
     transparent: true,
-    blending: T.AdditiveBlending,
+    // Premultiplied traffic adds its lamps at night and occludes the
+    // street with opaque car roofs in daylight.
+    premultipliedAlpha: !!targets,
+    blending: targets ? T.NormalBlending : T.AdditiveBlending,
     depthWrite: false,
     defines: targets ? { TRAFFIC: 1 } : {},
     vertexShader,
